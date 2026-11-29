@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, OutlinedButton, Typography } from '@abbottland/fui-components';
+import { Button, Typography } from '@abbottland/fui-components';
 import { saveFilterSelection } from '../lib/actions';
 import type {
   FilterSelection,
@@ -95,17 +95,13 @@ export function FiltersClient({
 
   return (
     <main className="flex min-h-screen flex-col gap-8 bg-neutral-800 p-8">
-      <Typography variant="h1" component="h1">
-        Filter Rules
-      </Typography>
-
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Typography variant="h1" component="h1">
+          Filter Rules
+        </Typography>
         <Link href="/budget/filters/new">
-          <Button size="small">New rule</Button>
+          <Button>New rule</Button>
         </Link>
-        <OutlinedButton size="small" onClick={() => router.refresh()}>
-          Refresh
-        </OutlinedButton>
       </div>
 
       {error && (
