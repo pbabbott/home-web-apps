@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
+import { and, asc, gt, or, sql } from 'drizzle-orm';
 import type { Database } from '../client';
 import {
   budgetFilterSelectionAudit,
@@ -114,11 +114,12 @@ export const importFilterSelections = async (
   rows: BudgetFilterSelection[],
 ): Promise<void> => {
   for (const row of rows) {
-    const { id: _id, ...rest } = row;
+    const set: Partial<BudgetFilterSelection> = { ...row };
+    delete set.id;
     await db
       .insert(budgetFilterSelections)
       .values(row)
-      .onConflictDoUpdate({ target: budgetFilterSelections.id, set: rest });
+      .onConflictDoUpdate({ target: budgetFilterSelections.id, set });
   }
 };
 
