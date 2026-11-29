@@ -127,6 +127,15 @@ export function formatDate(iso: string, local = false): string {
   return (local ? localFormatter : utcFormatter).format(new Date(iso));
 }
 
+/** Clock time (e.g. `10:24 AM`) in UTC or the viewer's timezone. */
+export function formatTime(iso: string, local = false): string {
+  return new Date(iso).toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(local ? {} : { timeZone: 'UTC' }),
+  });
+}
+
 /** Plan-scoped endpoints in the order they are shown. */
 export const PLAN_ENDPOINT_ORDER = [
   'accounts',

@@ -327,3 +327,10 @@ export {
   gradient,
   type ColorShade,
 } from './tokens';
+export {
+  Timeline,
+  type TimelineColor,
+  type TimelineRootProps,
+  type TimelineGroupProps,
+  type TimelineItemProps,
+} from './components/Timeline/Timeline';

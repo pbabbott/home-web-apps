@@ -1,13 +1,29 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { OutlinedButton, Typography } from '@abbottland/fui-components';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  OutlinedButton,
+  Timeline,
+  Typography,
+} from '@abbottland/fui-components';
 import { useRouter } from 'next/navigation';
 import type { FilterAuditEntry } from '../lib/budget-api';
-import { AuditCard } from './AuditCard';
+import {
+  DEFAULT_FILTERS,
+  dayKeyOf,
+  filterAuditGroups,
+  formatDayLabel,
+  formatDayMeta,
+  groupByDay,
+  type AuditFilters,
+} from './audit-timeline';
+import { AuditEntry } from './AuditEntry';
+import { AuditFilterBar } from './AuditFilterBar';
 import { groupAuditEntries } from './group-audit-entries';
 
 const PAGE_SIZE = 25;
+
+const subscribe = () => () => {};
 
 export function AuditClient({
   entries,
@@ -20,19 +36,66 @@ export function AuditClient({
   const existingRules = new Set(ruleIds ?? []);
   const router = useRouter();
   const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState<AuditFilters>(DEFAULT_FILTERS);
+  // Server render and hydration bucket days in UTC; the browser's timezone
+  // applies afterwards (same approach as LocalDate).
+  const local = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+
   const groups = useMemo(
     () => (entries ? groupAuditEntries(entries) : null),
     [entries],
   );
-  const totalPages = Math.max(1, Math.ceil((groups?.length ?? 0) / PAGE_SIZE));
-  const rows = groups?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const filtered = useMemo(
+    () => (groups ? filterAuditGroups(groups, filters, new Date()) : null),
+    [groups, filters],
+  );
+  const total = filtered?.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = filtered?.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+  const days = useMemo(
+    () => (pageRows ? groupByDay(pageRows, local) : []),
+    [pageRows, local],
+  );
+
+  const nowIso = new Date().toISOString();
+  const todayKey = dayKeyOf(nowIso, local);
+  const yesterdayKey = dayKeyOf(
+    new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    local,
+  );
+
+  const changeFilters = (next: AuditFilters) => {
+    setFilters(next);
+    setPage(1);
+  };
 
   return (
     <main className="flex min-h-screen flex-col items-center bg-neutral-800 p-8">
-      <div className="flex w-full max-w-2xl flex-col gap-8">
-        <Typography variant="h1" component="h1">
-          Audit Log
-        </Typography>
+      <div className="flex w-full max-w-5xl flex-col gap-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-2">
+            <Typography variant="h1" component="h1">
+              Audit Log
+            </Typography>
+            <Typography
+              variant="body2"
+              className="uppercase tracking-widest text-primary-400"
+            >
+              Automation events and transaction history
+            </Typography>
+          </div>
+          <OutlinedButton size="small" onClick={() => router.refresh()}>
+            Refresh
+          </OutlinedButton>
+        </div>
 
         <Typography variant="body2" className="max-w-3xl text-neutral-400">
           Every automatic action taken by a filter rule, newest first. The rule
@@ -40,13 +103,7 @@ export function AuditClient({
           deleting a rule later never changes this history.
         </Typography>
 
-        <div>
-          <OutlinedButton size="small" onClick={() => router.refresh()}>
-            Refresh
-          </OutlinedButton>
-        </div>
-
-        {rows === undefined || entries === null ? (
+        {filtered === null || entries === null ? (
           <Typography variant="body2" className="text-red-400">
             Could not load the audit log from budget-api.
           </Typography>
@@ -56,40 +113,70 @@ export function AuditClient({
           </Typography>
         ) : (
           <>
-            <div className="flex flex-col gap-4">
-              {rows.map((g) => (
-                <AuditCard
-                  key={g.key}
-                  group={g}
-                  ruleExists={
-                    !!g.base.filterSelectionId &&
-                    existingRules.has(g.base.filterSelectionId)
-                  }
-                  rulesLoaded={ruleIds !== null}
-                />
-              ))}
-            </div>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-3">
-                <OutlinedButton
-                  size="small"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </OutlinedButton>
-                <Typography variant="body2">
-                  Page {page} of {totalPages}
-                </Typography>
-                <OutlinedButton
-                  size="small"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </OutlinedButton>
-              </div>
+            <AuditFilterBar filters={filters} onChange={changeFilters} />
+
+            {total === 0 ? (
+              <Typography variant="body2" className="text-neutral-400">
+                No events match these filters.
+              </Typography>
+            ) : (
+              <Timeline.Root>
+                {days.map((day) => (
+                  <Timeline.Group
+                    key={day.dayKey}
+                    label={formatDayLabel(day.dayKey)}
+                    meta={formatDayMeta(
+                      day.dayKey,
+                      day.groups.length,
+                      todayKey,
+                      yesterdayKey,
+                    )}
+                  >
+                    {day.groups.map((g) => (
+                      <AuditEntry
+                        key={g.key}
+                        group={g}
+                        pulse={
+                          g.key === pageRows?.[0]?.key && currentPage === 1
+                        }
+                        ruleExists={
+                          !!g.base.filterSelectionId &&
+                          existingRules.has(g.base.filterSelectionId)
+                        }
+                        rulesLoaded={ruleIds !== null}
+                      />
+                    ))}
+                  </Timeline.Group>
+                ))}
+              </Timeline.Root>
             )}
+
+            <div className="flex items-center justify-between gap-3 border border-primary-700/40 bg-neutral-900/40 px-4 py-2">
+              <Typography variant="body2" className="text-neutral-400">
+                Showing {total} of {groups?.length ?? 0} events
+              </Typography>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-3">
+                  <OutlinedButton
+                    size="small"
+                    disabled={currentPage <= 1}
+                    onClick={() => setPage(currentPage - 1)}
+                  >
+                    Previous
+                  </OutlinedButton>
+                  <Typography variant="body2">
+                    Page {currentPage} of {totalPages}
+                  </Typography>
+                  <OutlinedButton
+                    size="small"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setPage(currentPage + 1)}
+                  >
+                    Next
+                  </OutlinedButton>
+                </div>
+              )}
+            </div>
           </>
         )}
       </div>
