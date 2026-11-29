@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { formatDate } from './budget-display';
+import { formatDate, formatTime } from './budget-display';
 
 const subscribe = () => () => {};
 
@@ -9,7 +9,13 @@ const subscribe = () => () => {};
  * Renders a timestamp in the viewer's local timezone. Server render and
  * hydration use UTC (so they match); the browser's timezone applies after.
  */
-export function LocalDate({ iso }: { iso: string }) {
+export function LocalDate({
+  iso,
+  format = 'datetime',
+}: {
+  iso: string;
+  format?: 'datetime' | 'time';
+}) {
   const isClient = useSyncExternalStore(
     subscribe,
     () => true,
@@ -18,7 +24,9 @@ export function LocalDate({ iso }: { iso: string }) {
 
   return (
     <time dateTime={iso} suppressHydrationWarning>
-      {formatDate(iso, isClient)}
+      {format === 'time'
+        ? formatTime(iso, isClient)
+        : formatDate(iso, isClient)}
     </time>
   );
 }
