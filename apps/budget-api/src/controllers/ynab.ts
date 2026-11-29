@@ -1,12 +1,19 @@
 import { Request, Response } from 'express';
 import {
+  encodeRawExportCursor,
+  exportYnabRawResponses,
   listYnabPlans,
   listYnabRawResponseSummaries,
   listYnabSyncRuns,
   listYnabSyncState,
 } from '@abbottland/budget-db';
 import { db } from '../db';
-import type { ListRawResponsesQuery } from '../schemas/jobs';
+import type {
+  ExportRawResponsesQuery,
+  ListRawResponsesQuery,
+} from '../schemas/jobs';
+
+const EXPORT_DEFAULT_LIMIT = 20;
 
 export const listSyncState = async (_req: Request, res: Response) => {
   try {
@@ -51,6 +58,29 @@ export const listSyncRuns = async (_req: Request, res: Response) => {
     res.status(200).json({ syncRuns: await listYnabSyncRuns(db) });
   } catch (err) {
     console.error('GET /ynab/sync-runs failed:', err);
+    res.status(500).json({ message: 'internal server error' });
+  }
+};
+
+/**
+ * Full raw rows, payloads included, for cloning this environment into a local
+ * database (`pnpm local:pull-remote`). Unlike `/ynab/raw-responses` this does
+ * return payloads, so it is only for trusted (LAN) callers.
+ */
+export const exportRawResponses = async (req: Request, res: Response) => {
+  const { after, limit = EXPORT_DEFAULT_LIMIT } =
+    req.query as unknown as ExportRawResponsesQuery;
+
+  try {
+    const rawResponses = await exportYnabRawResponses(db, { after, limit });
+    const next =
+      rawResponses.length === limit
+        ? encodeRawExportCursor(rawResponses[rawResponses.length - 1])
+        : null;
+
+    res.status(200).json({ rawResponses, next });
+  } catch (err) {
+    console.error('GET /ynab/raw-responses/export failed:', err);
     res.status(500).json({ message: 'internal server error' });
   }
 };

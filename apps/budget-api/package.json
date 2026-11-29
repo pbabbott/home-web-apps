@@ -10,6 +10,8 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "rm -rf dist",
     "dev": "tsc-watch -p tsconfig.build.json --onSuccess \"node ./dist/index.js\"",
+    "local:pull-remote": "ts-node -P tsconfig.build.json src/scripts/pull-remote-into-local.ts",
+    "local:reset-from-remote": "pnpm dev:deps:down && pnpm dev:deps && pnpm local:pull-remote",
     "env:generate": "abctl secrets generate-env",
     "dev:deps": "docker compose --ansi=never -f ./docker-compose.yaml up -d --quiet-pull --wait",
     "dev:deps:down": "docker compose --ansi=never -f ./docker-compose.yaml down -v",

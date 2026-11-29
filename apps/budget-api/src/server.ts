@@ -24,6 +24,7 @@ import {
 import { getJob, listJobs, postJob } from './controllers/jobs';
 import { getReady } from './controllers/ready';
 import {
+  exportRawResponses,
   listPlans,
   listRawResponses,
   listSyncRuns,
@@ -42,6 +43,7 @@ import {
   createJobSchema,
   jobIdParamsSchema,
   listJobsQuerySchema,
+  exportRawResponsesQuerySchema,
   listRawResponsesQuerySchema,
 } from './schemas/jobs';
 
@@ -102,6 +104,11 @@ export const createServer = (): Express => {
       '/ynab/raw-responses',
       validateQuery(listRawResponsesQuerySchema),
       listRawResponses,
+    )
+    .get(
+      '/ynab/raw-responses/export',
+      validateQuery(exportRawResponsesQuerySchema),
+      exportRawResponses,
     );
 
   configureErrorHandler(app);

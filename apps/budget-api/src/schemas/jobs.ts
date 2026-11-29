@@ -116,6 +116,17 @@ export const listRawResponsesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 
+export const exportRawResponsesQuerySchema = z.object({
+  after: z.string().min(1).optional().meta({
+    description: 'Cursor: the `next` value of the previous page',
+  }),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+});
+
+export type ExportRawResponsesQuery = z.infer<
+  typeof exportRawResponsesQuerySchema
+>;
+
 export type ListRawResponsesQuery = z.infer<typeof listRawResponsesQuerySchema>;
 
 export type ListJobsQuery = z.infer<typeof listJobsQuerySchema>;

@@ -161,7 +161,7 @@
     },
     "seed:remote": {
       "cache": false,
-      "env": ["REMOTE_HOMELAB_API_URL"]
+      "env": ["REMOTE_HOMELAB_API_URL", "REMOTE_BUDGET_API_URL"]
     },
     "smoke:deps": {
       "cache": false
