@@ -8,6 +8,7 @@ import {
   createJobSchema,
   jobIdParamsSchema,
   listJobsQuerySchema,
+  exportRawResponsesQuerySchema,
   listRawResponsesQuerySchema,
 } from './schemas/jobs';
 import {
@@ -195,6 +196,28 @@ export const openApiSpec = createDocument({
               },
             },
           },
+        },
+      },
+    },
+    '/ynab/raw-responses/export': {
+      get: {
+        summary: 'Full raw YNAB responses (with payloads), oldest first',
+        description:
+          'Used by `pnpm local:pull-remote` to clone this environment into a local database. Returns personal financial data; page with `next` until it is null.',
+        requestParams: { query: exportRawResponsesQuerySchema },
+        responses: {
+          '200': {
+            description: 'A page of raw responses and the cursor for the next',
+            content: {
+              'application/json': {
+                schema: z.object({
+                  rawResponses: z.array(z.record(z.string(), z.unknown())),
+                  next: z.string().nullable(),
+                }),
+              },
+            },
+          },
+          '400': validationErrorResponse,
         },
       },
     },

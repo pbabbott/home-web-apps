@@ -13,6 +13,7 @@ Express.js API for the budget feature. It accepts job requests and stores them d
 - `GET /jobs/:id` — fetch one job.
 - `GET /ynab/sync-state` — YNAB delta cursor per plan/endpoint.
 - `GET /ynab/sync-runs`, `GET /ynab/plans`, `GET /ynab/raw-responses` — metadata for the home-hud YNAB page (never raw payloads).
+- `GET /ynab/raw-responses/export?limit=&after=` — full raw responses **with payloads**, oldest first, keyset paged (`next` cursor). Only for `local:pull-remote`; payloads are personal financial data.
 - `GET|POST /filter-selections`, `GET|PUT|DELETE /filter-selections/:id`, `POST /filter-selections/preview`, `GET /filter-selections/audit`, `GET /ynab/reference` — filter rules, live preview, audit log and picker data; see [Filter rules](../../docs/budget/filter-selections.md).
 - `GET /docs` — Swagger UI, generated from the Zod schemas (`src/openapi.ts`).
 
@@ -37,3 +38,16 @@ pnpm dev:deps:down
 ```
 
 Schema changes: edit `packages/budget-db/src/schema/*.ts`, add the file to `drizzle.config.ts` if new, then `DATABASE_URL=... pnpm --filter @abbottland/budget-db db:generate` and commit the migration.
+
+## Refreshing the local database from prod
+
+Gets the local Postgres to a prod-like state (same pattern as `homelab-api`). Data flows one way, remote → local: the remote is read over its HTTP API (GET only) and the scripts refuse to run (`RemoteDatabaseTargetError`) unless `POSTGRES_HOST` is `localhost`, `127.0.0.1` or `::1`.
+
+```sh
+pnpm local:reset-from-remote   # wipe local DB, start a fresh one, pull; REMOTE_BUDGET_API_URL overrides the prod default
+pnpm local:pull-remote         # only the pull, into whatever local DB is running (upserts, never deletes)
+```
+
+`local:reset-from-remote` runs `dev:deps:down` (destroys the container **and its volume**), `dev:deps`, then `local:pull-remote`, which applies every migration and copies the source-of-truth tables from `https://budget-api.local.abbottland.io`: raw YNAB responses (ids kept), delta cursors, filter rules and the filter audit log. It then queues a `ynab_transform` rebuild job; start `budget-worker` and it builds the typed tables from the raw rows, with no YNAB calls. The typed tables are not copied.
+
+Re-running is safe: raw and audit rows are insert-if-missing by id, cursors and rules are upserts. The remote must already serve `GET /ynab/raw-responses/export`, so deploy this change to prod first. If `@abbottland/budget-db` changed since its last build, run `pnpm --filter @abbottland/budget-db build` first; the scripts use its compiled `dist`.
