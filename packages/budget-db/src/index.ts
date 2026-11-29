@@ -127,3 +127,14 @@ export type {
 export * from './candidate-scoring';
 export { listCandidates, CANDIDATE_HISTORY_MONTHS } from './queries/candidates';
 export type { ListCandidatesOptions } from './queries/candidates';
+
+export {
+  countYnabRawResponses,
+  encodeRawExportCursor,
+  exportYnabRawResponses,
+  importFilterAuditEntries,
+  importFilterSelections,
+  importYnabRawResponses,
+  importYnabSyncState,
+} from './queries/remote-import';
+export type { ExportYnabRawResponsesOptions } from './queries/remote-import';
