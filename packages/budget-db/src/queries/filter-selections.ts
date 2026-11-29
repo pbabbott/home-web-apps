@@ -128,6 +128,118 @@ export const countFilterAuditEntriesByRule = async (
   return counts;
 };
 
+export const ACTIVITY_WEEKS = 52;
+
+export type FilterActivity = {
+  lastAppliedAt: Date | null;
+  /** Transactions applied per week, oldest first, last entry = current week. */
+  weeklyApplied: number[];
+};
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Monday 00:00 UTC of the week containing `date`. */
+const startOfWeekUtc = (date: Date): number => {
+  const day = (date.getUTCDay() + 6) % 7;
+
+  return (
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) -
+    day * 24 * 60 * 60 * 1000
+  );
+};
+
+/**
+ * Turn (week start, count) rows into a zero-filled series of `weeks` entries
+ * ending with the week containing `now`. Rows outside the window are ignored.
+ */
+export const bucketWeekly = (
+  rows: { week: string; count: number }[],
+  now: Date,
+  weeks: number = ACTIVITY_WEEKS,
+): number[] => {
+  const series = new Array<number>(weeks).fill(0);
+  const currentWeek = startOfWeekUtc(now);
+
+  for (const row of rows) {
+    const weeksAgo = Math.round(
+      (currentWeek - startOfWeekUtc(new Date(`${row.week}T00:00:00Z`))) /
+        WEEK_MS,
+    );
+    const index = weeks - 1 - weeksAgo;
+
+    if (index >= 0 && index < weeks) series[index] += row.count;
+  }
+
+  return series;
+};
+
+/**
+ * When each rule actually acted: last applied time and applications per week
+ * over the last year. Rules with no audit rows are absent. Uses `applied_at`
+ * (when the job ran), not the transaction date.
+ */
+export const getFilterActivityByRule = async (
+  db: Database,
+  now: Date = new Date(),
+): Promise<Map<string, FilterActivity>> => {
+  const since = new Date(startOfWeekUtc(now) - (ACTIVITY_WEEKS - 1) * WEEK_MS);
+  const audit = budgetFilterSelectionAudit;
+
+  const [weekly, last] = await Promise.all([
+    db
+      .select({
+        filterSelectionId: audit.filterSelectionId,
+        week: sql<string>`(date_trunc('week', ${audit.appliedAt} at time zone 'UTC'))::date::text`,
+        count: sql<number>`count(distinct ${audit.transactionId})::int`,
+      })
+      .from(audit)
+      .where(
+        and(eq(audit.status, 'applied'), sql`${audit.appliedAt} >= ${since}`),
+      )
+      .groupBy(audit.filterSelectionId, sql`2`),
+    db
+      .select({
+        filterSelectionId: audit.filterSelectionId,
+        lastAppliedAt: sql<Date | null>`max(${audit.appliedAt})`.mapWith(
+          audit.appliedAt,
+        ),
+      })
+      .from(audit)
+      .where(inArray(audit.status, ['applied', 'unchanged']))
+      .groupBy(audit.filterSelectionId),
+  ]);
+
+  const rowsByRule = new Map<string, { week: string; count: number }[]>();
+
+  for (const row of weekly) {
+    if (!row.filterSelectionId) continue;
+
+    const list = rowsByRule.get(row.filterSelectionId) ?? [];
+
+    list.push({ week: row.week, count: row.count });
+    rowsByRule.set(row.filterSelectionId, list);
+  }
+
+  const lastByRule = new Map<string, Date | null>();
+
+  for (const row of last) {
+    if (row.filterSelectionId) {
+      lastByRule.set(row.filterSelectionId, row.lastAppliedAt ?? null);
+    }
+  }
+
+  const activity = new Map<string, FilterActivity>();
+
+  for (const id of new Set([...rowsByRule.keys(), ...lastByRule.keys()])) {
+    activity.set(id, {
+      lastAppliedAt: lastByRule.get(id) ?? null,
+      weeklyApplied: bucketWeekly(rowsByRule.get(id) ?? [], now),
+    });
+  }
+
+  return activity;
+};
+
 /**
  * The single place filters become SQL, shared by the preview and the apply
  * job so the preview is exactly what the job will match.

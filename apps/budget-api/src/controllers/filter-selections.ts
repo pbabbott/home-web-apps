@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
 import {
+  ACTIVITY_WEEKS,
   countFilterAuditEntriesByRule,
   createFilterSelection,
   deleteFilterSelection,
+  getFilterActivityByRule,
   getFilterSelection,
   getYnabReference,
   listFilterAuditEntries,
@@ -39,9 +41,10 @@ const toInput = (body: FilterSelectionBody) => ({
 
 export const listSelections = async (_req: Request, res: Response) => {
   try {
-    const [rules, counts] = await Promise.all([
+    const [rules, counts, activity] = await Promise.all([
       listFilterSelections(db),
       countFilterAuditEntriesByRule(db),
+      getFilterActivityByRule(db),
     ]);
 
     res.status(200).json({
@@ -49,6 +52,10 @@ export const listSelections = async (_req: Request, res: Response) => {
         ...rule,
         auditEntryCount: counts.get(rule.id)?.total ?? 0,
         auditAppliedCount: counts.get(rule.id)?.applied ?? 0,
+        lastAppliedAt: activity.get(rule.id)?.lastAppliedAt ?? null,
+        weeklyApplied:
+          activity.get(rule.id)?.weeklyApplied ??
+          new Array<number>(ACTIVITY_WEEKS).fill(0),
       })),
     });
   } catch (err) {
