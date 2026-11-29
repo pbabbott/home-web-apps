@@ -10,11 +10,13 @@ import { useRouter } from 'next/navigation';
 import type { FilterAuditEntry } from '../lib/budget-api';
 import {
   DEFAULT_FILTERS,
+  countByDay,
   dayKeyOf,
   filterAuditGroups,
   formatDayLabel,
   formatDayMeta,
   groupByDay,
+  paginate,
   type AuditFilters,
 } from './audit-timeline';
 import { AuditEntry } from './AuditEntry';
@@ -27,9 +29,12 @@ const subscribe = () => () => {};
 
 export function AuditClient({
   entries,
+  truncated = false,
   ruleIds,
 }: {
   entries: FilterAuditEntry[] | null;
+  /** The log has older rows than were loaded. */
+  truncated?: boolean;
   /** Ids of rules that still exist; null if they could not be loaded. */
   ruleIds: string[] | null;
 }) {
@@ -53,16 +58,20 @@ export function AuditClient({
     () => (groups ? filterAuditGroups(groups, filters, new Date()) : null),
     [groups, filters],
   );
-  const total = filtered?.length ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageRows = filtered?.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
+  const paged = useMemo(
+    () => paginate(filtered ?? [], page, PAGE_SIZE),
+    [filtered, page],
   );
+  const { total, totalPages, page: currentPage } = paged;
+  const pageRows = filtered ? paged.items : undefined;
   const days = useMemo(
     () => (pageRows ? groupByDay(pageRows, local) : []),
     [pageRows, local],
+  );
+  // A day can continue onto the next page, so its count is over the whole list.
+  const dayCounts = useMemo(
+    () => (filtered ? countByDay(filtered, local) : new Map<string, number>()),
+    [filtered, local],
   );
 
   const now = new Date();
@@ -127,7 +136,7 @@ export function AuditClient({
                     label={formatDayLabel(day.dayKey)}
                     meta={formatDayMeta(
                       day.dayKey,
-                      day.groups.length,
+                      dayCounts.get(day.dayKey) ?? day.groups.length,
                       todayKey,
                       yesterdayKey,
                     )}
@@ -153,7 +162,12 @@ export function AuditClient({
 
             <div className="flex items-center justify-between gap-3 border border-primary-700/40 bg-neutral-900/40 px-4 py-2">
               <Typography variant="body2" className="text-neutral-400">
-                Showing {total} of {groups?.length ?? 0} events
+                {total === 0
+                  ? 'No events'
+                  : `Showing ${paged.from}–${paged.to} of ${total} events`}
+                {total !== (groups?.length ?? 0) &&
+                  ` (${groups?.length ?? 0} loaded)`}
+                {truncated && ' · older history not loaded'}
               </Typography>
               {totalPages > 1 && (
                 <div className="flex items-center gap-3">

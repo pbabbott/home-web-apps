@@ -74,6 +74,52 @@ export function groupByDay(groups: AuditGroup[], local: boolean): AuditDay[] {
   return days;
 }
 
+/** Events per day across the whole list (a day can span several pages). */
+export function countByDay(
+  groups: AuditGroup[],
+  local: boolean,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const g of groups) {
+    const dayKey = dayKeyOf(g.appliedAt, local);
+    counts.set(dayKey, (counts.get(dayKey) ?? 0) + 1);
+  }
+
+  return counts;
+}
+
+export interface Pagination<T> {
+  items: T[];
+  /** The requested page clamped into 1..totalPages. */
+  page: number;
+  totalPages: number;
+  total: number;
+  /** 1-based position of the first/last item on this page (0 when empty). */
+  from: number;
+  to: number;
+}
+
+export function paginate<T>(
+  all: T[],
+  requestedPage: number,
+  pageSize: number,
+): Pagination<T> {
+  const total = all.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+  const start = (page - 1) * pageSize;
+  const items = all.slice(start, start + pageSize);
+
+  return {
+    items,
+    page,
+    totalPages,
+    total,
+    from: items.length ? start + 1 : 0,
+    to: start + items.length,
+  };
+}
+
 const MONTHS = [
   'JAN',
   'FEB',

@@ -206,11 +206,48 @@ export async function getFilterSelection(id: string): Promise<FilterSelection> {
   return get<FilterSelection>(`/filter-selections/${id}`);
 }
 
-export async function getFilterAudit(limit = 200): Promise<FilterAuditEntry[]> {
-  const data = await get<{ entries: FilterAuditEntry[] }>(
-    `/filter-selections/audit?limit=${limit}`,
-  );
-  return data.entries;
+const AUDIT_PAGE_SIZE = 500; // budget-api's per-request maximum
+/** Safety cap on rows loaded into the page; the log is append-only. */
+export const AUDIT_MAX_ROWS = 5000;
+
+export interface FilterAuditLoad {
+  entries: FilterAuditEntry[];
+  /** True if the log has more rows than were loaded (older history missing). */
+  truncated: boolean;
+}
+
+/**
+ * Pages through a newest-first list until a short page, or `maxRows`. Loading
+ * everything (rather than one fixed window) keeps the client-side grouping,
+ * filtering and paging honest: no event is cut in half at a window edge.
+ */
+export async function collectAuditPages(
+  fetchPage: (limit: number, offset: number) => Promise<FilterAuditEntry[]>,
+  maxRows = AUDIT_MAX_ROWS,
+  pageSize = AUDIT_PAGE_SIZE,
+): Promise<FilterAuditLoad> {
+  const entries: FilterAuditEntry[] = [];
+  while (entries.length < maxRows) {
+    const limit = Math.min(pageSize, maxRows - entries.length);
+    const page = await fetchPage(limit, entries.length);
+    entries.push(...page);
+    if (page.length < limit) return { entries, truncated: false };
+  }
+
+  // Hit the cap exactly: there is more only if one more row exists.
+  const [extra] = await fetchPage(1, entries.length);
+
+  return { entries, truncated: extra !== undefined };
+}
+
+export async function getAllFilterAudit(): Promise<FilterAuditLoad> {
+  return collectAuditPages(async (limit, offset) => {
+    const data = await get<{ entries: FilterAuditEntry[] }>(
+      `/filter-selections/audit?limit=${limit}&offset=${offset}`,
+    );
+
+    return data.entries;
+  });
 }
 
 export async function getYnabReference(planId: string): Promise<YnabReference> {
