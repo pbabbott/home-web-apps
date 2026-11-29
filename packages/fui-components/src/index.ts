@@ -289,6 +289,12 @@ export {
 // Tooltip
 export { Tooltip, type TooltipProps } from './components/Tooltip/Tooltip';
 
+// ChevronToggle
+export {
+  ChevronToggle,
+  type ChevronToggleProps,
+} from './components/ChevronToggle/ChevronToggle';
+
 // Switch
 export { Switch, type SwitchProps } from './components/Switch/Switch';
 
