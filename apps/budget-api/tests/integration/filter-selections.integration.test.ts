@@ -1,3 +1,5 @@
+import { recordFilterAuditEntries } from '@abbottland/budget-db';
+import { db } from '../../src/db';
 import { getRequest } from '../jest.integration.setup';
 
 const body = {
@@ -39,6 +41,55 @@ describe('/filter-selections', () => {
 
     await getRequest().delete(`/filter-selections/${id}`).expect(204);
     await getRequest().get(`/filter-selections/${id}`).expect(404);
+  });
+
+  it('lists when each rule was applied: last time and weekly counts', async () => {
+    const created = await getRequest()
+      .post('/filter-selections')
+      .send({ ...body, name: 'Activity rule' })
+      .expect(201);
+    const quiet = await getRequest()
+      .post('/filter-selections')
+      .send({ ...body, name: 'Quiet rule' })
+      .expect(201);
+    const id = created.body.id;
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    const entry = (transactionId: string, appliedAt: Date) => ({
+      filterSelectionId: id,
+      ruleName: 'Activity rule',
+      ruleDescription: 'desc',
+      ruleSnapshot: {},
+      planId: 'plan-1',
+      transactionId,
+      transactionDate: '2026-01-01',
+      transactionAmount: -1000,
+      action: 'categorize' as const,
+      status: 'applied' as const,
+      appliedAt,
+    });
+
+    await recordFilterAuditEntries(db, [
+      entry('t1', new Date(now)),
+      entry('t2', new Date(now)),
+      entry('t-old', new Date(now - 800 * day)),
+    ]);
+
+    const listed = await getRequest().get('/filter-selections').expect(200);
+    const rules = listed.body.filterSelections as {
+      id: string;
+      lastAppliedAt: string | null;
+      weeklyApplied: number[];
+    }[];
+    const active = rules.find((r) => r.id === id);
+    const idle = rules.find((r) => r.id === quiet.body.id);
+
+    expect(active?.weeklyApplied).toHaveLength(52);
+    expect(active?.weeklyApplied[51]).toBe(2);
+    expect(active?.weeklyApplied.reduce((a, b) => a + b, 0)).toBe(2);
+    expect(active?.lastAppliedAt).not.toBeNull();
+    expect(idle?.lastAppliedAt).toBeNull();
+    expect(idle?.weeklyApplied).toEqual(new Array(52).fill(0));
   });
 
   it('requires a filter, an action and a sane range', async () => {

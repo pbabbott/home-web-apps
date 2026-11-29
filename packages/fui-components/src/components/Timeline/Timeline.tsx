@@ -1,6 +1,6 @@
 import React from 'react';
 import * as Collapsible from '@radix-ui/react-collapsible';
-import { ChevronDownIcon } from '@radix-ui/react-icons';
+import { ChevronToggle } from '../ChevronToggle/ChevronToggle';
 import { extendedTwMerge } from '../../utils/extendTwMerge';
 import { Typography } from '../Typography/Typography';
 import { timelineColorTokens, type TimelineColor } from './timelineColors';
@@ -166,14 +166,8 @@ function Item({
       <div className="flex min-h-14 items-center gap-3 pl-4 pr-2">
         <div className="min-w-0 flex-1">{summary}</div>
         {expandable && (
-          <Collapsible.Trigger
-            aria-label={toggleLabel}
-            className="shrink-0 cursor-pointer p-2 text-primary-400 outline-none transition-colors hover:text-primary-200 focus-visible:ring-1 focus-visible:ring-primary-400"
-          >
-            <ChevronDownIcon
-              aria-hidden="true"
-              className="size-5 transition-transform group-data-[state=open]/item:rotate-180"
-            />
+          <Collapsible.Trigger asChild>
+            <ChevronToggle aria-label={toggleLabel} />
           </Collapsible.Trigger>
         )}
       </div>

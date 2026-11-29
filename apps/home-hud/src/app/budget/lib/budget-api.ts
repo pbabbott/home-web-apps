@@ -123,6 +123,10 @@ export interface FilterSelection {
 export interface FilterSelectionListItem extends FilterSelection {
   auditEntryCount: number;
   auditAppliedCount: number;
+  /** ISO time the rule last applied/confirmed a change; null if never. */
+  lastAppliedAt: string | null;
+  /** Transactions applied per UTC week, oldest first (52 entries). */
+  weeklyApplied: number[];
 }
 
 /** Body for creating/replacing a rule; amounts are signed milliunits. */

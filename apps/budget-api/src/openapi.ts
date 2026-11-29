@@ -261,7 +261,7 @@ export const openApiSpec = createDocument({
         responses: {
           '200': {
             description:
-              'All rules, by name, each with auditEntryCount (distinct transactions in the audit log) and auditAppliedCount (of those, applied or already set)',
+              'All rules, by name, each with auditEntryCount (distinct transactions in the audit log) and auditAppliedCount (of those, applied or already set), lastAppliedAt (latest job time the rule applied or confirmed a change, or null) and weeklyApplied (52 zero-filled counts of transactions applied per UTC week, oldest first, last entry = current week)',
           },
         },
       },

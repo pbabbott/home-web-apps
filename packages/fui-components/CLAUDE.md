@@ -34,6 +34,7 @@ What's available for building UIs (blog, home-hud, diagram-maker, …). Source: 
 
 - **Button** – primary button (color, variant, size); can render as a link. Default action control.
 - **OutlinedButton** – outlined variant with static hover fill; secondary actions and toggle groups.
+- **ChevronToggle** – expand/collapse chevron button (`open`, `aria-label`) that flips upward when open; use alone or as a Radix `Collapsible.Trigger asChild` (Timeline rows, filter rule rows).
 - **HexagonButton** – hexagonal status-aware button with shimmer/sparks; featured or stateful actions.
 - **TiledHexagons** – honeycomb grid of hexagon tiles; launchers and icon menus.
 - **NavBar** – top navigation container with decorative line; site header.

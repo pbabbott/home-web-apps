@@ -1,22 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Button,
-  OutlinedButton,
-  ScrollableTable,
-  Switch,
-  Table,
-  TableBody,
-  TableHead,
-  TableRow,
-  Td,
-  Th,
-  Typography,
-} from '@abbottland/fui-components';
-import { LocalDate } from '../lib/LocalDate';
+import { Button, Typography } from '@abbottland/fui-components';
 import { saveFilterSelection } from '../lib/actions';
 import type {
   FilterSelection,
@@ -24,56 +11,23 @@ import type {
   FilterSelectionListItem,
   YnabReference,
 } from '../lib/budget-api';
-import { MATCH_TYPE_PHRASES, formatUnits } from '../lib/budget-display';
-
-export function summarize(
-  rule: FilterSelection,
-  reference: YnabReference | null,
-): { when: string; then: string } {
-  const parts: string[] = [];
-
-  if (rule.accountId) {
-    parts.push(
-      `account ${reference?.accounts.find((a) => a.id === rule.accountId)?.name ?? rule.accountId}`,
-    );
-  }
-
-  if (rule.payeeId) {
-    parts.push(
-      `payee ${reference?.payees.find((p) => p.id === rule.payeeId)?.name ?? rule.payeeId}`,
-    );
-  }
-
-  if (rule.payeePattern) {
-    parts.push(
-      `payee ${MATCH_TYPE_PHRASES[rule.payeeMatchType ?? 'equals']} "${rule.payeePattern}"`,
-    );
-  }
-
-  const { amountMinMilliunits: min, amountMaxMilliunits: max } = rule;
-
-  if (min !== null && max !== null) {
-    parts.push(
-      `amount ${formatUnits(min / 1000)} to ${formatUnits(max / 1000)}`,
-    );
-  } else if (min !== null) {
-    parts.push(`amount ≥ ${formatUnits(min / 1000)}`);
-  } else if (max !== null) {
-    parts.push(`amount ≤ ${formatUnits(max / 1000)}`);
-  }
-
-  const actions: string[] = [];
-
-  if (rule.categoryId) {
-    actions.push(
-      `categorize as ${reference?.categories.find((c) => c.id === rule.categoryId)?.name ?? rule.categoryId}`,
-    );
-  }
-
-  if (rule.autoApprove) actions.push('approve');
-
-  return { when: parts.join(' · '), then: actions.join(', ') };
-}
+import { FilterPagination } from './FilterPagination';
+import { FilterRuleRow } from './FilterRuleRow';
+import { FilterSummaryPanel } from './FilterSummaryPanel';
+import { FilterToolbar } from './FilterToolbar';
+import {
+  DEFAULT_RULE_FILTERS,
+  categoryOptions,
+  computeSummary,
+  filterRules,
+  isStale,
+  paginate,
+  sortRules,
+  summarize,
+  type RuleFilters,
+  type SortKey,
+  type StatusFilter,
+} from './filter-list';
 
 export function FiltersClient({
   rules,
@@ -85,6 +39,31 @@ export function FiltersClient({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<RuleFilters>(DEFAULT_RULE_FILTERS);
+  const [sort, setSort] = useState<SortKey>('updated');
+  const [pageNumber, setPageNumber] = useState(1);
+  // Stale-ness depends on "now"; computed once per data load, not per render.
+  const [now] = useState(() => new Date());
+  const all = useMemo(() => rules ?? [], [rules]);
+  const summary = useMemo(() => computeSummary(all, now), [all, now]);
+  const counts: Record<StatusFilter, number> = {
+    all: summary.total,
+    active: summary.active,
+    disabled: summary.disabled,
+    stale: summary.stale,
+  };
+  const page = useMemo(
+    () =>
+      paginate(
+        sortRules(filterRules(all, filters, now, reference), sort),
+        pageNumber,
+      ),
+    [all, filters, sort, now, pageNumber, reference],
+  );
+  const categories = useMemo(
+    () => categoryOptions(all, reference),
+    [all, reference],
+  );
 
   async function toggle(rule: FilterSelection, enabled: boolean) {
     setBusy(rule.id);
@@ -116,27 +95,13 @@ export function FiltersClient({
 
   return (
     <main className="flex min-h-screen flex-col gap-8 bg-neutral-800 p-8">
-      <Typography variant="h1" component="h1">
-        Filter Rules
-      </Typography>
-
-      <div className="flex max-w-3xl flex-col gap-2">
-        <Typography variant="body2" className="text-neutral-400">
-          A rule selects transactions by account, payee and amount. After each
-          sync, enabled rules categorize and/or approve matching{' '}
-          <em>unapproved</em> transactions in YNAB (splits and transfers are
-          left alone; only uncategorized transactions get a category). Every
-          automatic change is recorded on the Audit page.
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Typography variant="h1" component="h1">
+          Filter Rules
         </Typography>
-      </div>
-
-      <div className="flex items-center gap-3">
         <Link href="/budget/filters/new">
-          <Button size="small">New rule</Button>
+          <Button>New rule</Button>
         </Link>
-        <OutlinedButton size="small" onClick={() => router.refresh()}>
-          Refresh
-        </OutlinedButton>
       </div>
 
       {error && (
@@ -154,61 +119,42 @@ export function FiltersClient({
           No rules yet.
         </Typography>
       ) : (
-        <ScrollableTable>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <Th>Enabled</Th>
-                <Th>Name</Th>
-                <Th>When</Th>
-                <Th>Then</Th>
-                <Th>Transactions</Th>
-                <Th>Updated</Th>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rules.map((rule) => {
-                const { when, then } = summarize(rule, reference);
-
-                return (
-                  <TableRow key={rule.id}>
-                    <Td>
-                      <Switch
-                        checked={rule.enabled}
-                        disabled={busy === rule.id}
-                        onCheckedChange={(v) => void toggle(rule, v)}
-                        aria-label={`Enable ${rule.name}`}
-                      />
-                    </Td>
-                    <Td>
-                      <Link
-                        href={`/budget/filters/${rule.id}`}
-                        className="text-primary-500 underline"
-                      >
-                        {rule.name}
-                      </Link>
-                    </Td>
-                    <Td>{when}</Td>
-                    <Td>{then}</Td>
-                    <Td>
-                      {rule.auditAppliedCount}
-                      {rule.auditEntryCount > rule.auditAppliedCount && (
-                        <span className="text-neutral-400">
-                          {' '}
-                          (+{rule.auditEntryCount - rule.auditAppliedCount}{' '}
-                          skipped/failed)
-                        </span>
-                      )}
-                    </Td>
-                    <Td>
-                      <LocalDate iso={rule.updatedAt} />
-                    </Td>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </ScrollableTable>
+        <>
+          <FilterSummaryPanel summary={summary} />
+          <FilterToolbar
+            filters={filters}
+            sort={sort}
+            counts={counts}
+            categories={categories}
+            onFilters={(next) => {
+              setFilters(next);
+              setPageNumber(1);
+            }}
+            onSort={(next) => {
+              setSort(next);
+              setPageNumber(1);
+            }}
+          />
+          {page.rows.length === 0 ? (
+            <Typography variant="body2" className="text-neutral-400">
+              No rules match these filters.
+            </Typography>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {page.rows.map((rule) => (
+                <FilterRuleRow
+                  key={rule.id}
+                  rule={rule}
+                  summary={summarize(rule, reference)}
+                  stale={isStale(rule, now)}
+                  busy={busy === rule.id}
+                  onToggle={(enabled) => void toggle(rule, enabled)}
+                />
+              ))}
+            </ul>
+          )}
+          <FilterPagination page={page} onPage={setPageNumber} />
+        </>
       )}
     </main>
   );
