@@ -1,11 +1,12 @@
 import { AuditClient } from './AuditClient';
-import { getFilterAudit, getFilterSelections } from '../lib/budget-api';
+import { getAllFilterAudit, getFilterSelections } from '../lib/budget-api';
 
 export default async function AuditPage() {
   let entries = null;
+  let truncated = false;
 
   try {
-    entries = await getFilterAudit(200);
+    ({ entries, truncated } = await getAllFilterAudit());
   } catch (err) {
     console.error('Failed to load audit log from budget-api:', err);
   }
@@ -19,5 +20,7 @@ export default async function AuditPage() {
     console.error('Failed to load filter rules from budget-api:', err);
   }
 
-  return <AuditClient entries={entries} ruleIds={ruleIds} />;
+  return (
+    <AuditClient entries={entries} truncated={truncated} ruleIds={ruleIds} />
+  );
 }
