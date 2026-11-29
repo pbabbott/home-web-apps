@@ -65,10 +65,10 @@ export function AuditClient({
     [pageRows, local],
   );
 
-  const nowIso = new Date().toISOString();
-  const todayKey = dayKeyOf(nowIso, local);
+  const now = new Date();
+  const todayKey = dayKeyOf(now.toISOString(), local);
   const yesterdayKey = dayKeyOf(
-    new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(),
     local,
   );
 
