@@ -59,17 +59,32 @@ function reviveDates<T extends object>(row: T, fields: (keyof T)[]): T {
   return revived;
 }
 
-async function pullRawResponses(remoteUrl: string): Promise<void> {
+/** Returns false when the remote predates the export endpoint (404). */
+async function pullRawResponses(remoteUrl: string): Promise<boolean> {
   let count = 0;
   let after: string | undefined;
   for (;;) {
     const query = new URLSearchParams({ limit: String(RAW_PAGE_SIZE) });
     if (after) query.set('after', after);
 
+    const url = `${remoteUrl}/ynab/raw-responses/export?${query}`;
+    if (count === 0) {
+      // Probe the first page: a remote that predates the endpoint answers 404,
+      // which is not worth failing the rest of the sync for.
+      const probe = await fetch(url);
+      if (probe.status === 404) {
+        console.warn(
+          '  ! remote has no /ynab/raw-responses/export yet (deploy it first); skipping raw responses',
+        );
+
+        return false;
+      }
+    }
+
     const { rawResponses, next } = await fetchRemoteJson<{
       rawResponses: YnabRawResponse[];
       next: string | null;
-    }>(`${remoteUrl}/ynab/raw-responses/export?${query}`);
+    }>(url);
 
     await importYnabRawResponses(
       db,
@@ -81,6 +96,8 @@ async function pullRawResponses(remoteUrl: string): Promise<void> {
     after = next;
   }
   process.stdout.write('\n');
+
+  return true;
 }
 
 async function pullSyncState(remoteUrl: string): Promise<void> {
@@ -152,19 +169,21 @@ async function run() {
   initLocalDb(config.postgres);
 
   console.log(`Pulling FROM remote ${remoteUrl} INTO the local database ...`);
-  await pullRawResponses(remoteUrl);
+  const pulledRaw = await pullRawResponses(remoteUrl);
   await pullSyncState(remoteUrl);
   await pullFilterSelections(remoteUrl);
   await pullFilterAudit(remoteUrl);
 
-  // Typed tables are derived from raw: queue a rebuild for budget-worker.
-  const job = await createBudgetJob(db, {
-    operation: 'ynab_transform',
-    parameters: { rebuild: true },
-  });
-  console.log(
-    `Queued ynab_transform (rebuild) job ${job.id}. Start budget-worker to build the typed tables.`,
-  );
+  if (pulledRaw) {
+    // Typed tables are derived from raw: queue a rebuild for budget-worker.
+    const job = await createBudgetJob(db, {
+      operation: 'ynab_transform',
+      parameters: { rebuild: true },
+    });
+    console.log(
+      `Queued ynab_transform (rebuild) job ${job.id}. Start budget-worker to build the typed tables.`,
+    );
+  }
 
   await closeDb(db);
 }
