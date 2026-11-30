@@ -35,6 +35,12 @@ const COMPONENT_LABEL: Record<DiskIoComponent, string> = {
   ioTime: 'io time',
 };
 
+// io time is a 0-1 busy ratio, not bytes, so it must not go through formatBytes.
+function formatPercent(ratio: number): string {
+  const percent = ratio * 100;
+  return `${percent.toFixed(percent < 10 ? 1 : 0)}%`;
+}
+
 function deviceColor(devices: string[], device: string): string {
   const index = devices.indexOf(device);
   return DISK_DEVICE_PALETTE[index % DISK_DEVICE_PALETTE.length];
@@ -73,6 +79,8 @@ function buildOption(metrics: HostDiskIoMetrics): echarts.EChartsOption {
     yAxis: [
       {
         type: 'value',
+        name: 'throughput',
+        nameTextStyle: { color: CHART_AXIS_COLOR, align: 'left' },
         min: 0,
         axisLabel: {
           color: CHART_AXIS_COLOR,
@@ -82,6 +90,8 @@ function buildOption(metrics: HostDiskIoMetrics): echarts.EChartsOption {
       },
       {
         type: 'value',
+        name: 'io busy',
+        nameTextStyle: { color: CHART_AXIS_COLOR, align: 'right' },
         min: 0,
         max: 1,
         axisLabel: {
@@ -106,6 +116,9 @@ function buildOption(metrics: HostDiskIoMetrics): echarts.EChartsOption {
         name: `${s.device} ${COMPONENT_LABEL[s.component]}`,
         type: 'line' as const,
         yAxisIndex: 1,
+        tooltip: {
+          valueFormatter: (value: unknown) => formatPercent(value as number),
+        },
         showSymbol: false,
         smooth: true,
         color: deviceColor(devices, s.device),
