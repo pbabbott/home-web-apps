@@ -28,10 +28,19 @@ export async function createHost(input: CreateHostInput): Promise<Host> {
   return (await res.json()) as Host;
 }
 
-export async function deleteHost(id: string): Promise<void> {
+/**
+ * Returns a user-facing message when the host is still referenced by another
+ * record (409), `null` on success. Returned rather than thrown because Next
+ * redacts the messages of errors thrown from server actions in production.
+ */
+export async function deleteHost(id: string): Promise<string | null> {
   const res = await fetch(`${HOMELAB_API_URL}/hosts/${id}`, {
     method: 'DELETE',
   });
+
+  if (res.status === 409) {
+    return 'This host is still used by a source (e.g. an Exodus migration source). Unlink or remove that source first, then try again.';
+  }
 
   if (!res.ok) {
     const body = await res.text();
@@ -39,6 +48,8 @@ export async function deleteHost(id: string): Promise<void> {
       `homelab-api DELETE /hosts/${id} returned ${res.status}: ${body}`,
     );
   }
+
+  return null;
 }
 
 export interface UpdateHostInput {

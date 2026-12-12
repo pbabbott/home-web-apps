@@ -104,7 +104,11 @@ export function EditHostModal({
     setDeleteError(null);
 
     try {
-      await deleteHost(host.id);
+      const message = await deleteHost(host.id);
+      if (message) {
+        setDeleteError(message);
+        return;
+      }
       setConfirmDeleteOpen(false);
       onOpenChange(false);
       onDeleted();
