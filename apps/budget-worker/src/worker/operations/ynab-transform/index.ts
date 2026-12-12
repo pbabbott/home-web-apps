@@ -88,6 +88,7 @@ export const ynabTransform = async (
     await createBudgetJob(db, {
       operation: 'apply_filter_selections',
       parameters: {},
+      runId: job.runId,
     });
   }
 

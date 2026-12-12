@@ -12,7 +12,7 @@ import {
   groupCursorsByPlan,
   planLabel,
   isFullSnapshot,
-  joinSyncJobs,
+  groupJobsIntoRuns,
   syncJobType,
   mostRecentBy,
   recentJobStats,
@@ -33,6 +33,7 @@ const job = (status: BudgetJob['status'], createdAt: string): BudgetJob => ({
   heartbeatAt: null,
   error: null,
   message: null,
+  runId: null,
 });
 
 const row = (
@@ -167,43 +168,117 @@ describe('describeRun', () => {
   });
 });
 
-describe('joinSyncJobs', () => {
-  const run = (jobId: string | null): YnabSyncRun => ({
-    jobId,
-    startedAt: '2026-01-01T00:00:00Z',
-    responses: 7,
-    snapshots: 6,
-    deltas: 0,
-    totalBytes: 100,
+describe('groupJobsIntoRuns', () => {
+  const step = (
+    operation: string,
+    status: BudgetJob['status'],
+    createdAt: string,
+    runId: string | null,
+    completedAt: string | null = null,
+  ): BudgetJob => ({
+    ...job(status, createdAt),
+    id: `${operation}-${createdAt}`,
+    operation,
+    runId,
+    completedAt,
   });
 
-  it('keeps only sync and transform jobs, newest first, joined to their run', () => {
-    const older = job('completed', '2026-01-01T00:00:00Z');
-    const newer = job('failed', '2026-01-02T00:00:00Z');
-    const hello = {
-      ...job('completed', '2026-01-03T00:00:00Z'),
-      operation: 'hello',
-    };
-    const transform = {
-      ...job('completed', '2026-01-04T00:00:00Z'),
-      operation: 'ynab_transform',
-    };
-    const rows = joinSyncJobs(
-      [older, hello, newer, transform],
-      [run(older.id), run(null)],
-    );
+  it('groups a chain by run id, in order, newest run first', () => {
+    const jobs = [
+      step(
+        'apply_filter_selections',
+        'completed',
+        '2026-01-02T00:00:02Z',
+        'b',
+        '2026-01-02T00:00:03Z',
+      ),
+      step(
+        'ynab_sync',
+        'completed',
+        '2026-01-01T00:00:00Z',
+        'a',
+        '2026-01-01T00:00:01Z',
+      ),
+      step(
+        'ynab_sync',
+        'completed',
+        '2026-01-02T00:00:00Z',
+        'b',
+        '2026-01-02T00:00:01Z',
+      ),
+      step(
+        'ynab_transform',
+        'completed',
+        '2026-01-02T00:00:01Z',
+        'b',
+        '2026-01-02T00:00:02Z',
+      ),
+    ];
+    const runs = groupJobsIntoRuns(jobs);
 
-    expect(rows.map((r) => r.job.id)).toEqual([
-      transform.id,
-      newer.id,
-      older.id,
+    expect(runs.map((r) => r.id)).toEqual(['b', 'a']);
+    expect(runs[0].jobs.map((j) => j.operation)).toEqual([
+      'ynab_sync',
+      'ynab_transform',
+      'apply_filter_selections',
     ]);
-    expect(rows[0].run).toBeNull();
-    expect(rows[2].run?.jobId).toBe(older.id);
+    expect(runs[0].status).toBe('completed');
+    expect(runs[0].completedAt).toBe('2026-01-02T00:00:03Z');
+    expect(runs[0].extraCycles).toBe(0);
   });
 
-  it('handles null inputs', () => {
-    expect(joinSyncJobs(null, null)).toEqual([]);
+  it('is failed if any job failed, active while jobs are unfinished', () => {
+    const failed = groupJobsIntoRuns([
+      step(
+        'ynab_sync',
+        'completed',
+        '2026-01-01T00:00:00Z',
+        'a',
+        '2026-01-01T00:00:01Z',
+      ),
+      step(
+        'ynab_transform',
+        'failed',
+        '2026-01-01T00:00:01Z',
+        'a',
+        '2026-01-01T00:00:02Z',
+      ),
+    ]);
+    const active = groupJobsIntoRuns([
+      step(
+        'ynab_sync',
+        'completed',
+        '2026-01-01T00:00:00Z',
+        'a',
+        '2026-01-01T00:00:01Z',
+      ),
+      step('ynab_transform', 'processing', '2026-01-01T00:00:01Z', 'a'),
+    ]);
+
+    expect(failed[0].status).toBe('failed');
+    expect(active[0].status).toBe('processing');
+    expect(active[0].completedAt).toBeNull();
+  });
+
+  it('counts re-triggered sync cycles and ignores other operations', () => {
+    const runs = groupJobsIntoRuns([
+      step('ynab_sync', 'completed', '2026-01-01T00:00:00Z', 'a'),
+      step('ynab_sync', 'completed', '2026-01-01T00:01:00Z', 'a'),
+      step('hello', 'completed', '2026-01-01T00:02:00Z', 'h'),
+    ]);
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0].extraCycles).toBe(1);
+  });
+
+  it('treats jobs without a run id as one-job runs; handles null', () => {
+    const runs = groupJobsIntoRuns([
+      step('ynab_sync', 'completed', '2026-01-01T00:00:00Z', null),
+      step('ynab_transform', 'completed', '2026-01-01T00:00:01Z', null),
+    ]);
+
+    expect(runs).toHaveLength(2);
+    expect(groupJobsIntoRuns(null)).toEqual([]);
   });
 });
 

@@ -30,6 +30,10 @@ export const budgetJobs = pgTable('budget_jobs', {
   heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
   error: text('error'),
   message: text('message'),
+  // Groups the sync -> transform -> apply chain (and any re-triggered sync) into
+  // one run. A root job's runId is its own id; follow-up jobs inherit it. Null
+  // only for jobs created before this column existed.
+  runId: uuid('run_id'),
 });
 
 export type BudgetJob = typeof budgetJobs.$inferSelect;

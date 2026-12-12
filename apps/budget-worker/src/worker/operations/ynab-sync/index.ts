@@ -117,7 +117,11 @@ export const ynabSync = async (job: BudgetJob): Promise<OperationResult> => {
 
   // Typed tables are built by a separate, re-runnable job; no YNAB cost.
   if (stored > 0) {
-    await createBudgetJob(db, { operation: 'ynab_transform', parameters: {} });
+    await createBudgetJob(db, {
+      operation: 'ynab_transform',
+      parameters: {},
+      runId: job.runId,
+    });
   }
 
   const base = `Stored ${stored} raw responses in ${requests} requests`;

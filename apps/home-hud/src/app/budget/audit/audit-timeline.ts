@@ -1,23 +1,20 @@
 import type { AuditGroup } from './group-audit-entries';
 
-export type StatusFilter = 'all' | AuditGroup['status'];
 export type RangeFilter = '7' | '30' | '90' | 'all';
 
 export interface AuditFilters {
-  status: StatusFilter;
   range: RangeFilter;
   query: string;
 }
 
 export const DEFAULT_FILTERS: AuditFilters = {
-  status: 'all',
   range: 'all',
   query: '',
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Filter groups by status, free-text search and "last N days". */
+/** Filter groups by free-text search and "last N days". */
 export function filterAuditGroups(
   groups: AuditGroup[],
   filters: AuditFilters,
@@ -30,7 +27,6 @@ export function filterAuditGroups(
       : now.getTime() - Number(filters.range) * DAY_MS;
 
   return groups.filter((g) => {
-    if (filters.status !== 'all' && g.status !== filters.status) return false;
     if (cutoff !== null && new Date(g.appliedAt).getTime() < cutoff) {
       return false;
     }

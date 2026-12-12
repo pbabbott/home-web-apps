@@ -216,34 +216,75 @@ export function syncJobType(
   return job.parameters.full ? 'sync (full)' : 'sync (update)';
 }
 
-export interface SyncJobRow {
-  job: BudgetJob;
-  /** What the job stored; null while pending/processing or if it failed before storing. */
-  run: YnabSyncRun | null;
+export type RunStatus = BudgetJobStatus;
+
+export interface SyncRun {
+  /** The run id shared by the chain's jobs (a legacy job without one is its own run). */
+  id: string;
+  /** Jobs in the order they were created: sync -> transform -> apply [-> sync ...]. */
+  jobs: BudgetJob[];
+  /** Worst-first: failed, else still active, else completed. */
+  status: RunStatus;
+  startedAt: string;
+  /** Last completion time; null while any job is unfinished. */
+  completedAt: string | null;
+  /** Times apply wrote changes and re-triggered a sync (extra sync cycles). */
+  extraCycles: number;
+}
+
+function runStatus(jobs: BudgetJob[]): RunStatus {
+  if (jobs.some((j) => j.status === 'failed')) return 'failed';
+  if (jobs.some((j) => j.status === 'processing')) return 'processing';
+  if (jobs.some((j) => j.status === 'pending')) return 'pending';
+
+  return 'completed';
 }
 
 /**
- * One row per `ynab_sync`/`ynab_transform` job, newest first, joined to its stored-response
- * summary by job id. Runs are derived from raw responses, so jobs that never
- * stored anything have `run: null`.
+ * Groups the sync-page jobs (sync, transform, apply) into runs by `runId`,
+ * newest run first. Jobs created before run ids existed become one-job runs.
  */
-export function joinSyncJobs(
-  jobs: BudgetJob[] | null,
-  runs: YnabSyncRun[] | null,
-): SyncJobRow[] {
-  const runByJob = new Map(
-    (runs ?? []).flatMap((run) =>
-      run.jobId ? [[run.jobId, run] as const] : [],
-    ),
-  );
+export function groupJobsIntoRuns(jobs: BudgetJob[] | null): SyncRun[] {
+  const byRun = new Map<string, BudgetJob[]>();
 
-  return (jobs ?? [])
-    .filter((job) => SYNC_PAGE_OPERATIONS.includes(job.operation))
-    .sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    )
-    .map((job) => ({ job, run: runByJob.get(job.id) ?? null }));
+  for (const job of jobs ?? []) {
+    if (!SYNC_PAGE_OPERATIONS.includes(job.operation)) continue;
+
+    const key = job.runId ?? job.id;
+
+    byRun.set(key, [...(byRun.get(key) ?? []), job]);
+  }
+
+  const time = (iso: string) => new Date(iso).getTime();
+
+  return [...byRun.entries()]
+    .map(([id, runJobs]): SyncRun => {
+      const ordered = [...runJobs].sort(
+        (a, b) => time(a.createdAt) - time(b.createdAt),
+      );
+      const status = runStatus(ordered);
+      const completed = ordered.map((j) => j.completedAt);
+
+      return {
+        id,
+        jobs: ordered,
+        status,
+        startedAt: ordered[0].createdAt,
+        completedAt:
+          status === 'completed' || status === 'failed'
+            ? completed.reduce<string | null>(
+                (latest, c) =>
+                  c && (!latest || time(c) > time(latest)) ? c : latest,
+                null,
+              )
+            : null,
+        extraCycles: Math.max(
+          0,
+          ordered.filter((j) => j.operation === 'ynab_sync').length - 1,
+        ),
+      };
+    })
+    .sort((a, b) => time(b.startedAt) - time(a.startedAt));
 }
 
 /** "-2,500.00" typed by the user to milliunits; blank is null, junk is NaN. */

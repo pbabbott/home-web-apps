@@ -16,6 +16,8 @@ export interface BudgetJob {
   heartbeatAt: string | null;
   error: string | null;
   message: string | null;
+  /** Shared by the jobs of one sync chain; null for jobs created before run ids. */
+  runId: string | null;
 }
 
 export interface YnabSyncState {

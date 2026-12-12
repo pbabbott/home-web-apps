@@ -51,14 +51,6 @@ describe('filterAuditGroups', () => {
   it('returns everything by default', () => {
     expect(filterAuditGroups(groups, DEFAULT_FILTERS, NOW)).toHaveLength(3);
   });
-  it('filters by status', () => {
-    const r = filterAuditGroups(
-      groups,
-      { ...DEFAULT_FILTERS, status: 'failed' },
-      NOW,
-    );
-    expect(r.map((g) => g.base.payeeName)).toEqual(['Spotify']);
-  });
   it('filters by range', () => {
     const r = filterAuditGroups(
       groups,
