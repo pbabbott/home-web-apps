@@ -1,6 +1,6 @@
 # Filter rules (FilterSelections)
 
-A **FilterSelection** is a saved rule that selects YNAB transactions and says what to do with the unapproved ones: **categorize** and/or **auto approve**. The `apply_filter_selections` job runs the enabled rules after the ETL and writes an audit entry for everything it does. Managed in home-hud at `/budget/filters`; the log is at `/budget/audit`.
+A **FilterSelection** is a saved rule that selects YNAB transactions and says what to do with the unapproved ones: **categorize** and/or **auto approve**. The `apply_filter_selections` job runs the enabled rules after the ETL and writes an audit entry for everything it does. Managed in home-hud at `/budget/filters`; the audit log is on `/budget/sync`.
 
 ## Model (`packages/budget-db`)
 
@@ -22,7 +22,7 @@ Only transactions that are **unapproved, not a transfer, not split and not delet
 3. `PATCH /plans/{plan}/transactions` in batches of 100 (one YNAB request each) via `ynabPatch`, then write the audit rows. A rejected batch writes `failed` rows and fails the job; a 429 stops cleanly with no rows for that batch.
 4. If anything was written, queue `ynab_sync` for the `transactions` endpoint so the change flows back raw -> typed.
 
-Chain: `ynab_sync` -> `ynab_transform` (enqueues apply when it applied new raw responses) -> `apply_filter_selections` -> `ynab_sync {transactions}` -> `ynab_transform` -> apply again, which finds nothing and ends the chain. "Apply filter rules" under "More actions" on `/budget/audit` runs it manually. It **writes to YNAB**, which is why the integration setup keeps the token unset (see [YNAB ingestion](./ynab-ingestion.md)); tests mock `ynabPatch`.
+Chain: `ynab_sync` -> `ynab_transform` (enqueues apply when it applied new raw responses) -> `apply_filter_selections` -> `ynab_sync {transactions}` -> `ynab_transform` -> apply again, which finds nothing and ends the chain. "Apply filter rules" under "More actions" on `/budget/sync` runs it manually. It **writes to YNAB**, which is why the integration setup keeps the token unset (see [YNAB ingestion](./ynab-ingestion.md)); tests mock `ynabPatch`.
 
 ## Adding a filter type (for example date ranges)
 

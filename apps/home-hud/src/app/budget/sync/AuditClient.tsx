@@ -96,7 +96,7 @@ export function AuditClient({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-2">
             <Typography variant="h1" component="h1">
-              Audit Log
+              Sync
             </Typography>
             <Typography
               variant="body2"

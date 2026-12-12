@@ -7,8 +7,8 @@ import {
   formatDayMeta,
   groupByDay,
   paginate,
-} from '../../src/app/budget/audit/audit-timeline';
-import { groupAuditEntries } from '../../src/app/budget/audit/group-audit-entries';
+} from '../../src/app/budget/sync/audit-timeline';
+import { groupAuditEntries } from '../../src/app/budget/sync/group-audit-entries';
 
 const entry = (o: Partial<FilterAuditEntry>): FilterAuditEntry => ({
   id: Math.random().toString(),
