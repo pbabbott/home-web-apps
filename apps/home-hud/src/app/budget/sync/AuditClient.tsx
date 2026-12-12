@@ -7,7 +7,7 @@ import {
   Typography,
 } from '@abbottland/fui-components';
 import { useRouter } from 'next/navigation';
-import type { FilterAuditEntry } from '../lib/budget-api';
+import type { BudgetJob, FilterAuditEntry } from '../lib/budget-api';
 import {
   DEFAULT_FILTERS,
   countByDay,
@@ -22,6 +22,7 @@ import {
 import { AuditEntry } from './AuditEntry';
 import { AuditFilterBar } from './AuditFilterBar';
 import { groupAuditEntries } from './group-audit-entries';
+import { RunsPanel } from './RunsPanel';
 
 const PAGE_SIZE = 25;
 
@@ -31,12 +32,15 @@ export function AuditClient({
   entries,
   truncated = false,
   ruleIds,
+  jobs,
 }: {
   entries: FilterAuditEntry[] | null;
   /** The log has older rows than were loaded. */
   truncated?: boolean;
   /** Ids of rules that still exist; null if they could not be loaded. */
   ruleIds: string[] | null;
+  /** Recent jobs, grouped into sync runs; null if they could not be loaded. */
+  jobs: BudgetJob[] | null;
 }) {
   const existingRules = new Set(ruleIds ?? []);
   const router = useRouter();
@@ -92,7 +96,7 @@ export function AuditClient({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-2">
             <Typography variant="h1" component="h1">
-              Audit Log
+              Sync
             </Typography>
             <Typography
               variant="body2"
@@ -111,6 +115,8 @@ export function AuditClient({
           text is frozen as it was when the action happened, so editing or
           deleting a rule later never changes this history.
         </Typography>
+
+        <RunsPanel jobs={jobs} />
 
         {filtered === null || entries === null ? (
           <Typography variant="body2" className="text-red-400">

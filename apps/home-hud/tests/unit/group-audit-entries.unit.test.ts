@@ -1,5 +1,5 @@
 import type { FilterAuditEntry } from '../../src/app/budget/lib/budget-api';
-import { groupAuditEntries } from '../../src/app/budget/audit/group-audit-entries';
+import { groupAuditEntries } from '../../src/app/budget/sync/group-audit-entries';
 
 const entry = (o: Partial<FilterAuditEntry>): FilterAuditEntry => ({
   id: Math.random().toString(),

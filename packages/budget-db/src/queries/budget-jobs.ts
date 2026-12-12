@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import type { Database } from '../client';
 import {
@@ -10,13 +11,20 @@ import {
 export type CreateBudgetJobInput = Pick<
   NewBudgetJob,
   'operation' | 'parameters'
->;
+> & {
+  /** Run the new job belongs to; omit to start a new run (runId = job id). */
+  runId?: string | null;
+};
 
 export const createBudgetJob = async (
   db: Database,
   input: CreateBudgetJobInput,
 ): Promise<BudgetJob> => {
-  const [job] = await db.insert(budgetJobs).values(input).returning();
+  const id = randomUUID();
+  const [job] = await db
+    .insert(budgetJobs)
+    .values({ ...input, id, runId: input.runId ?? id })
+    .returning();
 
   return job;
 };

@@ -28,7 +28,7 @@ YNAB allows **200 requests/hour per token**. Every response is stored verbatim i
 }
 ```
 
-All parameters are optional. Only the plan named by `YNAB_PLAN_ID` is ever synced (there is no per-job plan override, and "full sync" doesn't change that); the job fails if that variable is unset or the plan isn't visible to the token. `full: true` ignores cursors (full snapshots; use sparingly). A run costs 7 requests (1 plan list + 6 endpoints for the one plan). The job stops cleanly, completing with a message listing what was skipped, once `X-Rate-Limit` shows ≥ 170/200 used or YNAB returns 429; the next run resumes from the stored cursors. `GET /ynab/sync-state` shows the cursors, `GET /ynab/sync-runs` one summary row per sync (full downloads vs updates, total size), `GET /ynab/plans` the plan names, and `GET /ynab/raw-responses` per-response metadata (never payloads). home-hud's `/budget/sync` page shows these.
+All parameters are optional. Only the plan named by `YNAB_PLAN_ID` is ever synced (there is no per-job plan override, and "full sync" doesn't change that); the job fails if that variable is unset or the plan isn't visible to the token. `full: true` ignores cursors (full snapshots; use sparingly). A run costs 7 requests (1 plan list + 6 endpoints for the one plan). The job stops cleanly, completing with a message listing what was skipped, once `X-Rate-Limit` shows ≥ 170/200 used or YNAB returns 429; the next run resumes from the stored cursors. `GET /ynab/sync-state` shows the cursors, `GET /ynab/sync-runs` one summary row per sync (full downloads vs updates, total size), `GET /ynab/plans` the plan names, and `GET /ynab/raw-responses` per-response metadata (never payloads). home-hud's `/budget/sync` page shows each run's sync, transform and apply jobs (grouped by `budget_jobs.run_id`) and has the Run YNAB Sync button.
 
 ## Configuration
 
@@ -44,6 +44,10 @@ Add it to `YNAB_ENDPOINTS` in `packages/budget-db/src/schema/ynab-raw-responses.
 
 ## Not built yet
 
-Normalised tables are built by the `ynab_transform` job (see [YNAB typed tables](./ynab-tables.md)). Not built yet: transform status in home-hud, the scheduled trigger (k8s CronJob), and payload retention/compaction.
+Normalised tables are built by the `ynab_transform` job (see [YNAB typed tables](./ynab-tables.md)). Not built yet: transform status in home-hud and payload retention/compaction.
+
+## Nightly schedule
+
+The `budget-ynab-sync` CronJob (`home-kubernetes/apps/base/public-sites/home-hud/budget-ynab-sync-cronjob.yaml`) POSTs `{"operation":"ynab_sync"}` to `budget-api` daily at 03:00 America/New_York, starting the sync -> transform -> apply chain, so **a scheduled run writes to YNAB** via `apply_filter_selections`. The CronJob pod only queues the job: a failed Job means the request failed (non-2xx or 30s timeout); whether the chain itself succeeded is on `/budget/sync`. Retention: 14 successful and 14 failed Jobs are kept, with `ttlSecondsAfterFinished` of 14 days as a backstop. There is no alerting in the cluster, so check `kubectl get jobs -n home-hud` or the sync page. Test with `kubectl create job --from=cronjob/budget-ynab-sync test-run -n home-hud`.
 
 The worker's only YNAB write is the `apply_filter_selections` job (see [Filter rules](./filter-selections.md)); it is blocked by the same guard, and its tests mock `ynabPatch`.

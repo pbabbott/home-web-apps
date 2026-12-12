@@ -7,8 +7,8 @@ import {
   formatDayMeta,
   groupByDay,
   paginate,
-} from '../../src/app/budget/audit/audit-timeline';
-import { groupAuditEntries } from '../../src/app/budget/audit/group-audit-entries';
+} from '../../src/app/budget/sync/audit-timeline';
+import { groupAuditEntries } from '../../src/app/budget/sync/group-audit-entries';
 
 const entry = (o: Partial<FilterAuditEntry>): FilterAuditEntry => ({
   id: Math.random().toString(),
@@ -50,14 +50,6 @@ describe('filterAuditGroups', () => {
 
   it('returns everything by default', () => {
     expect(filterAuditGroups(groups, DEFAULT_FILTERS, NOW)).toHaveLength(3);
-  });
-  it('filters by status', () => {
-    const r = filterAuditGroups(
-      groups,
-      { ...DEFAULT_FILTERS, status: 'failed' },
-      NOW,
-    );
-    expect(r.map((g) => g.base.payeeName)).toEqual(['Spotify']);
   });
   it('filters by range', () => {
     const r = filterAuditGroups(

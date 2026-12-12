@@ -1,37 +1,43 @@
-import { SyncClient } from './SyncClient';
+import { AuditClient } from './AuditClient';
 import {
+  getAllFilterAudit,
+  getFilterSelections,
   getJobs,
-  getPlans,
-  getRawResponses,
-  getSyncRuns,
-  getSyncState,
 } from '../lib/budget-api';
 
-async function load<T>(what: string, fn: () => Promise<T>): Promise<T | null> {
-  try {
-    return await fn();
-  } catch (err) {
-    console.error(`Failed to load ${what} from budget-api:`, err);
-    return null;
-  }
-}
+export default async function AuditPage() {
+  let entries = null;
+  let truncated = false;
 
-export default async function SyncPage() {
-  const [jobs, plans, syncState, syncRuns, rawResponses] = await Promise.all([
-    load('jobs', getJobs),
-    load('plans', getPlans),
-    load('sync state', getSyncState),
-    load('sync runs', getSyncRuns),
-    load('raw responses', () => getRawResponses(200)),
-  ]);
+  try {
+    ({ entries, truncated } = await getAllFilterAudit());
+  } catch (err) {
+    console.error('Failed to load audit log from budget-api:', err);
+  }
+
+  // Used only to decide which audit rows can link to a rule that still exists.
+  let ruleIds: string[] | null = null;
+
+  try {
+    ruleIds = (await getFilterSelections()).map((rule) => rule.id);
+  } catch (err) {
+    console.error('Failed to load filter rules from budget-api:', err);
+  }
+
+  let jobs = null;
+
+  try {
+    jobs = await getJobs();
+  } catch (err) {
+    console.error('Failed to load jobs from budget-api:', err);
+  }
 
   return (
-    <SyncClient
+    <AuditClient
+      entries={entries}
+      truncated={truncated}
+      ruleIds={ruleIds}
       jobs={jobs}
-      plans={plans}
-      syncState={syncState}
-      syncRuns={syncRuns}
-      rawResponses={rawResponses}
     />
   );
 }

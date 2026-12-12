@@ -268,6 +268,7 @@ export const applyFilterSelections = async (
     await createBudgetJob(db, {
       operation: 'ynab_sync',
       parameters: { endpoints: ['transactions'] },
+      runId: job.runId,
     });
   }
 

@@ -14,6 +14,7 @@ describe('budgetJobSelectSchema', () => {
       heartbeatAt: null,
       error: null,
       message: null,
+      runId: null,
     };
 
     const result = budgetJobSelectSchema.safeParse(row);
@@ -34,6 +35,7 @@ describe('budgetJobSelectSchema', () => {
       heartbeatAt: new Date(),
       error: null,
       message: 'processed 2 title cards',
+      runId: null,
     });
 
     expect(result.success).toBe(true);
@@ -52,6 +54,7 @@ describe('budgetJobSelectSchema', () => {
       heartbeatAt: null,
       error: null,
       message: null,
+      runId: null,
     });
 
     expect(result.success).toBe(false);
