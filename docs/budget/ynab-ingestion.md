@@ -44,6 +44,10 @@ Add it to `YNAB_ENDPOINTS` in `packages/budget-db/src/schema/ynab-raw-responses.
 
 ## Not built yet
 
-Normalised tables are built by the `ynab_transform` job (see [YNAB typed tables](./ynab-tables.md)). Not built yet: transform status in home-hud, the scheduled trigger (k8s CronJob), and payload retention/compaction.
+Normalised tables are built by the `ynab_transform` job (see [YNAB typed tables](./ynab-tables.md)). Not built yet: transform status in home-hud and payload retention/compaction.
+
+## Nightly schedule
+
+The `budget-ynab-sync` CronJob (`home-kubernetes/apps/base/public-sites/home-hud/budget-ynab-sync-cronjob.yaml`) POSTs `{"operation":"ynab_sync"}` to `budget-api` daily at 03:00 America/New_York, starting the sync -> transform -> apply chain, so **a scheduled run writes to YNAB** via `apply_filter_selections`. The CronJob pod only queues the job: a failed Job means the request failed (non-2xx or 30s timeout); whether the chain itself succeeded is on `/budget/sync`. Retention: 14 successful and 14 failed Jobs are kept, with `ttlSecondsAfterFinished` of 14 days as a backstop. There is no alerting in the cluster, so check `kubectl get jobs -n home-hud` or the sync page. Test with `kubectl create job --from=cronjob/budget-ynab-sync test-run -n home-hud`.
 
 The worker's only YNAB write is the `apply_filter_selections` job (see [Filter rules](./filter-selections.md)); it is blocked by the same guard, and its tests mock `ynabPatch`.
