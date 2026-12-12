@@ -3,6 +3,10 @@ FROM ${BASE_IMAGE} AS builder
 
 FROM node:22-alpine AS runner
 
+# Pull Alpine security fixes (busybox, openssl) published after the node base
+# image was built; Trivy fails the build on fixable HIGH/CRITICAL OS findings.
+RUN apk update && apk upgrade --no-cache
+
 # npm's own bundled deps (not app deps) trip vulnerability scans; the
 # runtime never calls npm/npx, only `node`, so drop them.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
