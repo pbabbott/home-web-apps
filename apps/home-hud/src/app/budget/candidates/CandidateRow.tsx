@@ -11,6 +11,7 @@ import {
 } from '@abbottland/fui-components';
 import type { Candidate } from '../lib/budget-api';
 import { formatUnits } from '../lib/budget-display';
+import { Icon } from '@abbottland/fui-icons';
 import { LocalDate } from '../lib/LocalDate';
 import {
   amountLabel,
@@ -147,7 +148,14 @@ export function CandidateRow({
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
             >
-              {open ? 'Hide score' : 'Why this score'}
+              <span className="inline-flex items-center gap-1">
+                {open ? 'Hide score' : 'Why this score'}
+                <Icon
+                  name="radix-chevron-down"
+                  size={16}
+                  className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+                />
+              </span>
             </OutlinedButton>
           </div>
         </div>
