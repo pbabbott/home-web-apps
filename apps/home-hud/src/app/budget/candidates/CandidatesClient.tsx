@@ -14,7 +14,6 @@ import {
   Typography,
 } from '@abbottland/fui-components';
 import type { Candidate, CandidateConfidence } from '../lib/budget-api';
-import { Sparkline } from '../filters/Sparkline';
 import {
   ALL_CONFIDENCE,
   RANGE_OPTIONS,
@@ -63,6 +62,60 @@ function Stat({
       >
         {label}
       </Typography>
+    </div>
+  );
+}
+
+/** Stacked bar: how the visible candidates split across confidence bands. */
+function ConfidenceSpread({
+  high,
+  medium,
+  low,
+}: {
+  high: number;
+  medium: number;
+  low: number;
+}) {
+  const total = high + medium + low;
+  const bands = [
+    { key: 'high' as const, label: 'High', n: high },
+    { key: 'medium' as const, label: 'Medium', n: medium },
+    { key: 'low' as const, label: 'Low', n: low },
+  ];
+
+  return (
+    <div
+      className="flex min-w-[220px] flex-1 flex-col gap-2"
+      role="img"
+      aria-label={`Confidence split: ${high} high, ${medium} medium, ${low} low`}
+    >
+      <RailLabel>Confidence split</RailLabel>
+      <div className="flex h-3 w-full gap-[2px] bg-neutral-700">
+        {bands
+          .filter((b) => b.n > 0)
+          .map((b) => (
+            <div
+              key={b.key}
+              className={`${confidenceTone[b.key].bar} h-full shadow-[0_0_8px_-1px_currentColor] ${confidenceTone[b.key].text}`}
+              style={{ width: `${(b.n / total) * 100}%` }}
+              title={`${b.label}: ${b.n}`}
+            />
+          ))}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {bands.map((b) => (
+          <span key={b.key} className="inline-flex items-center gap-1.5">
+            <span className={`${confidenceTone[b.key].bar} h-2 w-2`} />
+            <Typography
+              variant="caption"
+              component="span"
+              className="text-neutral-400"
+            >
+              {b.label} {b.n}
+            </Typography>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -188,21 +241,11 @@ export function CandidatesClient({
             label="Transactions matched"
             tone="text-secondary-400"
           />
-          <div className="flex min-w-[220px] flex-1 items-center justify-end">
-            {stats.trend.length > 0 && (
-              <div
-                className="h-10 max-w-full"
-                style={{ width: `${Math.max(120, stats.trend.length * 14)}px` }}
-              >
-                <Sparkline
-                  values={stats.trend}
-                  height={40}
-                  label="Candidate matches per month"
-                  className="h-10 w-full"
-                />
-              </div>
-            )}
-          </div>
+          <ConfidenceSpread
+            high={stats.high}
+            medium={stats.medium}
+            low={stats.low}
+          />
         </TransparentPanel>
 
         <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">

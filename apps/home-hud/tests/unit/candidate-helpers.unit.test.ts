@@ -98,13 +98,14 @@ describe('filterCandidates', () => {
 });
 
 describe('summarize', () => {
-  it('totals and merges monthly trend', () => {
+  it('totals and counts each confidence band', () => {
     const s = summarize([candidate(), candidate({ confidence: 'low' })]);
 
     expect(s.total).toBe(2);
     expect(s.high).toBe(1);
     expect(s.wouldFix).toBe(2);
-    expect(s.trend).toEqual([2, 4]);
+    expect(s.medium).toBe(0);
+    expect(s.low).toBe(1);
   });
 });
 

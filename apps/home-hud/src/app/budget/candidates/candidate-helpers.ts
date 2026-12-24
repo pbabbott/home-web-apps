@@ -93,30 +93,24 @@ export function categoryOptions(candidates: Candidate[]): string[] {
 export type CandidateStats = {
   total: number;
   high: number;
+  medium: number;
+  low: number;
   wouldFix: number;
   /** Transactions the candidates are built from. */
   reviewed: number;
-  /** Sum of per-month counts across candidates, oldest first. */
-  trend: number[];
 };
 
 export function summarize(candidates: Candidate[]): CandidateStats {
-  const byMonth = new Map<string, number>();
-
-  for (const c of candidates) {
-    for (const m of c.monthly) {
-      byMonth.set(m.month, (byMonth.get(m.month) ?? 0) + m.count);
-    }
-  }
+  const count = (l: CandidateConfidence) =>
+    candidates.filter((c) => c.confidence === l).length;
 
   return {
     total: candidates.length,
-    high: candidates.filter((c) => c.confidence === 'high').length,
+    high: count('high'),
+    medium: count('medium'),
+    low: count('low'),
     wouldFix: candidates.reduce((n, c) => n + c.wouldFixCount, 0),
     reviewed: candidates.reduce((n, c) => n + c.transactionCount, 0),
-    trend: [...byMonth.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, n]) => n),
   };
 }
 
