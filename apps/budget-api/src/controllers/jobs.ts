@@ -3,9 +3,14 @@ import {
   createBudgetJob,
   getBudgetJobById,
   listBudgetJobs,
+  listBudgetRuns,
 } from '@abbottland/budget-db';
 import { db } from '../db';
-import type { CreateJobBody, ListJobsQuery } from '../schemas/jobs';
+import type {
+  CreateJobBody,
+  ListJobsQuery,
+  ListRunsQuery,
+} from '../schemas/jobs';
 
 export const postJob = async (req: Request, res: Response) => {
   // req.body is already validated/typed by the validateBody(createJobSchema) middleware.
@@ -44,6 +49,21 @@ export const listJobs = async (req: Request, res: Response) => {
     res.status(200).json({ jobs });
   } catch (err) {
     console.error('GET /jobs failed:', err);
+    res.status(500).json({ message: 'internal server error' });
+  }
+};
+
+const RUNS_DEFAULT_LIMIT = 5;
+
+export const listRuns = async (req: Request, res: Response) => {
+  const { limit = RUNS_DEFAULT_LIMIT, offset = 0 } = req.query as ListRunsQuery;
+
+  try {
+    const { runs, total } = await listBudgetRuns(db, { limit, offset });
+
+    res.status(200).json({ runs, total, limit, offset });
+  } catch (err) {
+    console.error('GET /jobs/runs failed:', err);
     res.status(500).json({ message: 'internal server error' });
   }
 };

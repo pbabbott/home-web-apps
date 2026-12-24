@@ -21,7 +21,7 @@ import {
   putSelection,
   removeSelection,
 } from './controllers/filter-selections';
-import { getJob, listJobs, postJob } from './controllers/jobs';
+import { getJob, listJobs, listRuns, postJob } from './controllers/jobs';
 import { getReady } from './controllers/ready';
 import {
   exportRawResponses,
@@ -43,6 +43,7 @@ import {
   createJobSchema,
   jobIdParamsSchema,
   listJobsQuerySchema,
+  listRunsQuerySchema,
   exportRawResponsesQuerySchema,
   listRawResponsesQuerySchema,
 } from './schemas/jobs';
@@ -62,6 +63,7 @@ export const createServer = (): Express => {
     .get('/readyz', getReady)
     .post('/jobs', validateBody(createJobSchema), postJob)
     .get('/jobs', validateQuery(listJobsQuerySchema), listJobs)
+    .get('/jobs/runs', validateQuery(listRunsQuerySchema), listRuns)
     .get('/jobs/:id', validateParams(jobIdParamsSchema), getJob)
     .get('/filter-selections', listSelections)
     .post(

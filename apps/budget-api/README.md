@@ -10,6 +10,7 @@ Express.js API for the budget feature. It accepts job requests and stores them d
 - `GET /readyz` — readiness; `200` if Postgres is reachable and the schema is current, `503` otherwise.
 - `POST /jobs` — create a job. Body is `{ operation, parameters }`, discriminated on `operation` (`src/schemas/jobs.ts`). Operations: `hello` (`parameters: { name? }`), `ynab_sync` (see [YNAB ingestion](../../docs/budget/ynab-ingestion.md)) `ynab_transform` (see [YNAB typed tables](../../docs/budget/ynab-tables.md)) and `apply_filter_selections` (no parameters).
 - `GET /jobs?status=<pending|processing|completed|failed>` — list jobs, newest first (max 100).
+- `GET /jobs/runs?limit=&offset=` — one page of sync runs (the `ynab_sync` → `ynab_transform` → `apply_filter_selections` chain plus any re-sync, grouped by run id), newest first, each with its jobs, plus `total` runs. Backs the paginated list on home-hud `/budget/sync` (`?runsPage=N`).
 - `GET /jobs/:id` — fetch one job.
 - `GET /ynab/sync-state` — YNAB delta cursor per plan/endpoint.
 - `GET /ynab/sync-runs`, `GET /ynab/plans`, `GET /ynab/raw-responses` — metadata for the home-hud YNAB page (never raw payloads).

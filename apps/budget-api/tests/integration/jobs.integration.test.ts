@@ -78,3 +78,41 @@ describe('/jobs', () => {
       });
   });
 });
+
+describe('GET /jobs/runs', () => {
+  it('pages through runs newest first and reports the total', async () => {
+    const ids: string[] = [];
+
+    for (let i = 0; i < 3; i++) {
+      const created = await getRequest()
+        .post('/jobs')
+        .send({ operation: 'ynab_sync', parameters: {} })
+        .expect(201);
+
+      ids.push(created.body.jobId);
+    }
+
+    const first = await getRequest().get('/jobs/runs?limit=2').expect(200);
+
+    expect(first.body.limit).toBe(2);
+    expect(first.body.offset).toBe(0);
+    expect(first.body.total).toBeGreaterThanOrEqual(3);
+    expect(first.body.runs).toHaveLength(2);
+    // Newest first: the last-created run leads, and each run carries its jobs.
+    expect(first.body.runs[0].runId).toBe(ids[2]);
+    expect(first.body.runs[0].jobs[0].id).toBe(ids[2]);
+
+    const second = await getRequest()
+      .get('/jobs/runs?limit=2&offset=2')
+      .expect(200);
+
+    expect(second.body.runs[0].runId).toBe(ids[0]);
+    expect(second.body.total).toBe(first.body.total);
+  });
+
+  it('is not shadowed by /jobs/:id and rejects a bad limit', async () => {
+    await getRequest().get('/jobs/runs').expect(200);
+    await getRequest().get('/jobs/runs?limit=0').expect(400);
+    await getRequest().get('/jobs/runs?limit=51').expect(400);
+  });
+});

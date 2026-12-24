@@ -1,19 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Button, OutlinedButton, Typography } from '@abbottland/fui-components';
 import { Icon } from '@abbottland/fui-icons';
 import { LocalDate } from '../lib/LocalDate';
 import { createJob, type BudgetJobRequest } from '../lib/actions';
-import type { BudgetJob } from '../lib/budget-api';
+import type { BudgetJob, RunsPage } from '../lib/budget-api';
 import {
   groupJobsIntoRuns,
   syncJobType,
   type SyncRun,
 } from '../lib/budget-display';
 
-const INITIAL_RUNS = 5;
 const POLL_MS = 4000;
 
 // prettier-ignore
@@ -136,17 +135,63 @@ function RunRow({ run }: { run: SyncRun }) {
   );
 }
 
-/** Run YNAB Sync + recent runs, each shown as its sync -> transform -> apply pipeline. */
-export function RunsPanel({ jobs }: { jobs: BudgetJob[] | null }) {
+/** Newer/Older controls; the page lives in the URL (?runsPage=N) so it survives refresh and sharing. */
+function RunsPager({
+  page,
+  pageSize,
+  total,
+  onGo,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onGo: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const first = (page - 1) * pageSize + 1;
+  const last = Math.min(page * pageSize, total);
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <OutlinedButton
+        size="small"
+        color="secondary"
+        disabled={page <= 1}
+        onClick={() => onGo(page - 1)}
+      >
+        Newer
+      </OutlinedButton>
+      <OutlinedButton
+        size="small"
+        color="secondary"
+        disabled={page >= pages}
+        onClick={() => onGo(page + 1)}
+      >
+        Older
+      </OutlinedButton>
+      <Typography variant="body2" component="span">
+        Runs {first}-{last} of {total} · page {page} of {pages}
+      </Typography>
+    </div>
+  );
+}
+
+/** Run YNAB Sync + one server-side page of recent runs, each shown as its sync -> transform -> apply pipeline. */
+export function RunsPanel({ runsPage }: { runsPage: RunsPage | null }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const [showMore, setShowMore] = useState(false);
 
-  const runs = groupJobsIntoRuns(jobs);
-  const visible = showAll ? runs : runs.slice(0, INITIAL_RUNS);
+  const runs = groupJobsIntoRuns(runsPage?.jobs ?? null);
+  const page = runsPage?.page ?? 1;
   const active = runs.some(isActive);
+
+  const goToPage = (next: number) =>
+    router.push(next <= 1 ? pathname : `${pathname}?runsPage=${next}`, {
+      scroll: false,
+    });
 
   // Follow a run to completion without making the user hit Refresh.
   useEffect(() => {
@@ -163,7 +208,9 @@ export function RunsPanel({ jobs }: { jobs: BudgetJob[] | null }) {
 
     try {
       await createJob(request);
-      router.refresh();
+      // The new run is the newest, so it is on page 1.
+      if (page > 1) goToPage(1);
+      else router.refresh();
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : 'Failed to start job',
@@ -244,28 +291,27 @@ export function RunsPanel({ jobs }: { jobs: BudgetJob[] | null }) {
         </Typography>
       )}
 
-      {jobs === null ? (
+      {runsPage === null ? (
         <Typography variant="body2">
           <span className="text-red-400">
             Could not load jobs from budget-api.
           </span>
         </Typography>
-      ) : runs.length === 0 ? (
+      ) : runsPage.total === 0 ? (
         <Typography variant="body2">No sync runs yet.</Typography>
       ) : (
         <>
           <ul className="divide-y divide-primary-700/30 border-y border-primary-700/30">
-            {visible.map((run) => (
+            {runs.map((run) => (
               <RunRow key={run.id} run={run} />
             ))}
           </ul>
-          {runs.length > INITIAL_RUNS && (
-            <div>
-              <OutlinedButton size="small" onClick={() => setShowAll(!showAll)}>
-                {showAll ? 'Show fewer runs' : `Show all ${runs.length} runs`}
-              </OutlinedButton>
-            </div>
-          )}
+          <RunsPager
+            page={page}
+            pageSize={runsPage.pageSize}
+            total={runsPage.total}
+            onGo={goToPage}
+          />
         </>
       )}
     </section>
