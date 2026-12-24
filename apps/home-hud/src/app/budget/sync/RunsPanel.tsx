@@ -41,32 +41,91 @@ function Step({ job }: { job: BudgetJob }) {
   return (
     <span
       title={job.error ?? job.message ?? job.status}
-      className="inline-flex items-center gap-1"
+      className="inline-flex w-32 items-center justify-between gap-1 border border-neutral-600 px-2 py-0.5"
     >
       {syncJobType(job).replace(/ \(.*\)/, '')}
-      <Icon name={icon} size={16} className={color} title={job.status} />
+      <Icon
+        name={icon}
+        size={16}
+        className={`shrink-0 ${color}`}
+        title={job.status}
+      />
     </span>
   );
 }
 
-/** One line per run: time, then its jobs as "sync ✓ › transform ✓ › apply ✓". */
+/** A job chain: sync -> transform -> apply. A run has one, plus one per follow-up re-sync. */
+function splitCycles(jobs: BudgetJob[]): BudgetJob[][] {
+  const cycles: BudgetJob[][] = [];
+
+  for (const job of jobs) {
+    if (job.operation === 'ynab_sync' || cycles.length === 0) cycles.push([]);
+    cycles[cycles.length - 1].push(job);
+  }
+
+  return cycles;
+}
+
+function Pipeline({ jobs }: { jobs: BudgetJob[] }) {
+  return (
+    <Typography variant="body2" component="span">
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        {jobs.map((job, i) => (
+          <span key={job.id} className="inline-flex items-center gap-2">
+            {i > 0 && (
+              <Icon
+                name="radix-arrow-right"
+                size={14}
+                className="shrink-0 text-primary-400"
+                title="then"
+              />
+            )}
+            <Step job={job} />
+          </span>
+        ))}
+      </span>
+    </Typography>
+  );
+}
+
+/**
+ * One block per run: a column per cycle, each with a header (the run time, or "re-sync after rule
+ * changes") above its sync -> transform -> apply pipeline. Apply rules queues the re-sync (same run)
+ * when it changes YNAB.
+ */
 function RunRow({ run }: { run: SyncRun }) {
   const failed = run.jobs.find((j) => j.status === 'failed');
+  const [first, ...followUps] = splitCycles(run.jobs);
 
   return (
     <li className="flex flex-col gap-1 py-2">
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-        <Typography variant="body2" component="span">
-          <LocalDate iso={run.startedAt} />
-        </Typography>
-        <Typography variant="body2" component="span">
-          {run.jobs.map((job, i) => (
-            <span key={job.id}>
-              {i > 0 && ' › '}
-              <Step job={job} />
-            </span>
-          ))}
-        </Typography>
+      <div className="flex flex-wrap gap-x-10 gap-y-3">
+        <div className="flex flex-col gap-1">
+          <Typography variant="body2" component="span">
+            <LocalDate iso={run.startedAt} />
+          </Typography>
+          <Pipeline jobs={first} />
+        </div>
+        {followUps.map((cycle) => (
+          <div
+            key={cycle[0].id}
+            className="flex flex-col gap-1"
+            title="Apply rules changed transactions in YNAB, so the run re-synced to pull those changes back in."
+          >
+            <Typography variant="body2" component="span">
+              <span className="inline-flex items-center gap-1 text-primary-400">
+                <Icon
+                  name="radix-reload"
+                  size={14}
+                  className="shrink-0 text-primary-400"
+                  title="re-sync"
+                />
+                re-sync after rule changes
+              </span>
+            </Typography>
+            <Pipeline jobs={cycle} />
+          </div>
+        ))}
       </div>
       {failed?.error && (
         <Typography variant="body2">

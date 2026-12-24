@@ -539,6 +539,20 @@ export const ICON_REGISTRY: FuiIconDefinition[] = [
     keywords: ['back', 'previous', 'left', 'navigate', 'return'],
   },
   {
+    id: 'radix-arrow-right',
+    label: 'Arrow Right',
+    slug: 'ArrowRightIcon',
+    source: 'radix',
+    keywords: ['next', 'right', 'forward', 'then', 'flow', 'step'],
+  },
+  {
+    id: 'radix-reload',
+    label: 'Reload',
+    slug: 'ReloadIcon',
+    source: 'radix',
+    keywords: ['refresh', 'resync', 'retry', 'again', 'repeat', 'sync'],
+  },
+  {
     id: 'radix-chevron-right',
     label: 'Chevron Right',
     slug: 'ChevronRightIcon',
