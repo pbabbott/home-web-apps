@@ -8,6 +8,7 @@ import {
   createJobSchema,
   jobIdParamsSchema,
   listJobsQuerySchema,
+  listRunsQuerySchema,
   exportRawResponsesQuerySchema,
   listRawResponsesQuerySchema,
 } from './schemas/jobs';
@@ -351,6 +352,35 @@ export const openApiSpec = createDocument({
         requestParams: { query: referenceQuerySchema },
         responses: {
           '200': { description: 'Live accounts, payees, categories' },
+          '400': validationErrorResponse,
+        },
+      },
+    },
+    '/jobs/runs': {
+      get: {
+        summary: 'List sync runs (a job chain plus any re-sync), paginated',
+        description:
+          'A run groups the ynab_sync -> ynab_transform -> apply_filter_selections jobs that share a run id. Newest run first; `total` is the number of runs, for paging.',
+        requestParams: { query: listRunsQuerySchema },
+        responses: {
+          '200': {
+            description: 'One page of runs, each with its jobs oldest first',
+            content: {
+              'application/json': {
+                schema: z.object({
+                  runs: z.array(
+                    z.object({
+                      runId: z.uuid(),
+                      jobs: z.array(budgetJobSelectSchema),
+                    }),
+                  ),
+                  total: z.number().int(),
+                  limit: z.number().int(),
+                  offset: z.number().int(),
+                }),
+              },
+            },
+          },
           '400': validationErrorResponse,
         },
       },

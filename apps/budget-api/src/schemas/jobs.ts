@@ -100,6 +100,15 @@ export const listJobsQuerySchema = z.object({
   status: z.enum(JOB_STATUSES).optional(),
 });
 
+export const listRunsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional().meta({
+    description: 'Runs per page (default 5)',
+  }),
+  offset: z.coerce.number().int().min(0).optional().meta({
+    description: 'Runs to skip, newest first (default 0)',
+  }),
+});
+
 export const listRawResponsesQuerySchema = z.object({
   planId: z.string().min(1).optional(),
   endpoint: z
@@ -128,5 +137,7 @@ export type ExportRawResponsesQuery = z.infer<
 >;
 
 export type ListRawResponsesQuery = z.infer<typeof listRawResponsesQuerySchema>;
+
+export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>;
 
 export type ListJobsQuery = z.infer<typeof listJobsQuerySchema>;

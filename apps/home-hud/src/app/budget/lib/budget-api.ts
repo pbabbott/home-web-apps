@@ -74,6 +74,51 @@ export async function getJobs(): Promise<BudgetJob[]> {
   return data.jobs;
 }
 
+export const RUNS_PAGE_SIZE = 5;
+
+/** One server-side page of sync runs (newest first), as returned by budget-api `/jobs/runs`. */
+export interface RunsPage {
+  /** The jobs of this page's runs, oldest first. */
+  jobs: BudgetJob[];
+  /** Total number of runs across all pages. */
+  total: number;
+  /** 1-based page number actually served (clamped to the last page). */
+  page: number;
+  pageSize: number;
+}
+
+interface RunsResponse {
+  runs: { runId: string; jobs: BudgetJob[] }[];
+  total: number;
+}
+
+export async function getRunsPage(
+  page: number,
+  pageSize = RUNS_PAGE_SIZE,
+): Promise<RunsPage> {
+  const fetchPage = (n: number) =>
+    get<RunsResponse>(
+      `/jobs/runs?limit=${pageSize}&offset=${(n - 1) * pageSize}`,
+    );
+
+  let served = Math.max(1, page);
+  let data = await fetchPage(served);
+  const lastPage = Math.max(1, Math.ceil(data.total / pageSize));
+
+  // A stale or hand-edited ?runsPage past the end shows the last page, not an empty list.
+  if (served > lastPage) {
+    served = lastPage;
+    data = await fetchPage(served);
+  }
+
+  return {
+    jobs: data.runs.flatMap((r) => r.jobs),
+    total: data.total,
+    page: served,
+    pageSize,
+  };
+}
+
 export async function getSyncState(): Promise<YnabSyncState[]> {
   const data = await get<{ syncState: YnabSyncState[] }>('/ynab/sync-state');
   return data.syncState;

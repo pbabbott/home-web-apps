@@ -2,10 +2,17 @@ import { AuditClient } from './AuditClient';
 import {
   getAllFilterAudit,
   getFilterSelections,
-  getJobs,
+  getRunsPage,
+  type RunsPage,
 } from '../lib/budget-api';
 
-export default async function AuditPage() {
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ runsPage?: string }>;
+}) {
+  const requested = Number.parseInt((await searchParams).runsPage ?? '', 10);
+
   let entries = null;
   let truncated = false;
 
@@ -24,12 +31,12 @@ export default async function AuditPage() {
     console.error('Failed to load filter rules from budget-api:', err);
   }
 
-  let jobs = null;
+  let runsPage: RunsPage | null = null;
 
   try {
-    jobs = await getJobs();
+    runsPage = await getRunsPage(Number.isFinite(requested) ? requested : 1);
   } catch (err) {
-    console.error('Failed to load jobs from budget-api:', err);
+    console.error('Failed to load sync runs from budget-api:', err);
   }
 
   return (
@@ -37,7 +44,7 @@ export default async function AuditPage() {
       entries={entries}
       truncated={truncated}
       ruleIds={ruleIds}
-      jobs={jobs}
+      runsPage={runsPage}
     />
   );
 }

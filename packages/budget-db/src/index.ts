@@ -16,6 +16,8 @@ export {
   createBudgetJob,
   getBudgetJobById,
   listBudgetJobs,
+  listBudgetRuns,
+  SYNC_RUN_OPERATIONS,
   claimNextBudgetJob,
   heartbeatBudgetJob,
   completeBudgetJob,
@@ -24,6 +26,8 @@ export {
 export type {
   CreateBudgetJobInput,
   ListBudgetJobsOptions,
+  ListBudgetRunsOptions,
+  BudgetRun,
 } from './queries/budget-jobs';
 
 export {

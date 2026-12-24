@@ -6,8 +6,7 @@ import {
   Timeline,
   Typography,
 } from '@abbottland/fui-components';
-import { useRouter } from 'next/navigation';
-import type { BudgetJob, FilterAuditEntry } from '../lib/budget-api';
+import type { FilterAuditEntry, RunsPage } from '../lib/budget-api';
 import {
   DEFAULT_FILTERS,
   countByDay,
@@ -32,18 +31,17 @@ export function AuditClient({
   entries,
   truncated = false,
   ruleIds,
-  jobs,
+  runsPage,
 }: {
   entries: FilterAuditEntry[] | null;
   /** The log has older rows than were loaded. */
   truncated?: boolean;
   /** Ids of rules that still exist; null if they could not be loaded. */
   ruleIds: string[] | null;
-  /** Recent jobs, grouped into sync runs; null if they could not be loaded. */
-  jobs: BudgetJob[] | null;
+  /** The current page of sync runs; null if it could not be loaded. */
+  runsPage: RunsPage | null;
 }) {
   const existingRules = new Set(ruleIds ?? []);
-  const router = useRouter();
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<AuditFilters>(DEFAULT_FILTERS);
   // Server render and hydration bucket days in UTC; the browser's timezone
@@ -105,9 +103,6 @@ export function AuditClient({
               Automation events and transaction history
             </Typography>
           </div>
-          <OutlinedButton size="small" onClick={() => router.refresh()}>
-            Refresh
-          </OutlinedButton>
         </div>
 
         <Typography variant="body2" className="max-w-3xl text-neutral-400">
@@ -116,7 +111,7 @@ export function AuditClient({
           deleting a rule later never changes this history.
         </Typography>
 
-        <RunsPanel jobs={jobs} />
+        <RunsPanel runsPage={runsPage} />
 
         {filtered === null || entries === null ? (
           <Typography variant="body2" className="text-red-400">
