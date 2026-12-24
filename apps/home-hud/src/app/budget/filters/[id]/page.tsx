@@ -30,6 +30,9 @@ export default async function FilterEditorPage({
             ? ((matchType ?? 'starts_with') as PayeeMatchType)
             : null,
           payeePattern: one('pattern'),
+          categoryId: one('categoryId'),
+          amountMin: one('amountMin'),
+          amountMax: one('amountMax'),
         }
       : null;
   let rule: FilterSelection | null = null;

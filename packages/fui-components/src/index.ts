@@ -265,6 +265,13 @@ export {
   type SegmentedProgressBarProps,
 } from './components/SegmentedProgressBar/SegmentedProgressBar';
 
+// RadialGauge
+export {
+  RadialGauge,
+  type RadialGaugeProps,
+  type RadialGaugeColor,
+} from './components/RadialGauge/RadialGauge';
+
 // Scrollbar
 export {
   Scrollbar,

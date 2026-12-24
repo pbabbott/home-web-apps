@@ -16,14 +16,16 @@ export type ListCandidatesOptions = {
   unapprovedOnly?: boolean;
   /** Include payees an enabled rule already matches. */
   includeCovered?: boolean;
-  /** `YYYY-MM-DD`; defaults to 12 months back. */
+  /** `YYYY-MM-DD`; overrides `sinceMonths`. */
   sinceDate?: string;
+  /** History window in months; defaults to 12. */
+  sinceMonths?: number;
 };
 
-const defaultSince = (): string => {
+const defaultSince = (months = CANDIDATE_HISTORY_MONTHS): string => {
   const d = new Date();
 
-  d.setUTCMonth(d.getUTCMonth() - CANDIDATE_HISTORY_MONTHS);
+  d.setUTCMonth(d.getUTCMonth() - months);
 
   return d.toISOString().slice(0, 10);
 };
@@ -43,6 +45,7 @@ export const listCandidates = async (
       date: enriched.date,
       amountUnits: enriched.amountUnits,
       approved: enriched.approved,
+      categoryId: enriched.categoryId,
       categoryName: enriched.categoryName,
     })
     .from(enriched)
@@ -51,7 +54,10 @@ export const listCandidates = async (
         eq(enriched.planId, options.planId),
         eq(enriched.isTransfer, false),
         eq(enriched.isSplit, false),
-        gte(enriched.date, options.sinceDate ?? defaultSince()),
+        gte(
+          enriched.date,
+          options.sinceDate ?? defaultSince(options.sinceMonths),
+        ),
         sql`${enriched.payeeName} is not null`,
       ),
     );

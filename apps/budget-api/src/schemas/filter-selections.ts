@@ -106,6 +106,8 @@ export const listCandidatesQuerySchema = z.object({
   planId: z.string().min(1),
   unapprovedOnly: booleanQuery,
   includeCovered: booleanQuery,
+  /** History window; defaults to 12 months. */
+  sinceMonths: z.coerce.number().int().min(1).max(60).optional(),
 });
 
 export type ListCandidatesQuery = z.infer<typeof listCandidatesQuerySchema>;

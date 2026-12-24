@@ -30,12 +30,14 @@ Add the column to `budget_filter_selections` (+ migration), a condition in `filt
 
 ## Rule candidates (`/budget/candidates`)
 
-A discovery page that ranks payees likely to make good rules. `GET /candidates?planId=&unapprovedOnly=&includeCovered=` in `budget-api` calls `listCandidates` (`packages/budget-db/src/queries/candidates.ts`), which reads the last 12 months from `ynab_transactions_enriched` (transfers and splits excluded) and scores them with the pure functions in `packages/budget-db/src/candidate-scoring.ts` (unit tested).
+A discovery page that proposes rules from your own categorization history. `GET /candidates?planId=&unapprovedOnly=&includeCovered=&sinceMonths=` in `budget-api` calls `listCandidates` (`packages/budget-db/src/queries/candidates.ts`), which reads `sinceMonths` (default 12) of `ynab_transactions_enriched` (transfers and splits excluded) and scores them with the pure functions in `packages/budget-db/src/candidate-scoring.ts` (unit tested).
 
-- **Grouping**: `normalizePayee` strips `PPD ID: …`, `CK-WTH`/`SAV-WTH`, `#123` and long digit runs so spelling variants share one group. Groups need at least 3 transactions.
-- **Date score (0-1)**: share of transactions within ±3 days of the best-fit day of month (absorbs weekend slides), times a cadence factor (months with a transaction / months spanned, and one per month).
-- **Amount score (0-1)**: `exp(-8 × CV)` where CV is the standard deviation of absolute amounts over their mean. Identical amounts score 1, a few cents of drift ~0.99, 40/60/90 ~0.1.
-- **Volume score**: `min(1, count / 6)`.
-- **Score** = 100 × (0.4 date + 0.4 amount + 0.2 volume). **Confidence**: high ≥ 75, medium ≥ 50, else low. Each row lists the reasons behind its score.
-- `unapprovedOnly` (default on) only filters which payees are listed; scoring always uses the full history. Payees an enabled rule already matches (by payee id or payee text pattern) are hidden unless `includeCovered`.
-- "Create rule" opens `/budget/filters/new?payeeId=…` (single payee) or `?matchType=starts_with&pattern=…` (merged spellings) and the editor prefills the usual category and amount range.
+- **Grouping**: `normalizePayee` strips `PPD ID: …`, `CK-WTH`/`SAV-WTH`, `#123` and long digit runs so spelling variants share one payee group.
+- **One proposal per payee and category**: evidence is the payee's approved, categorized transactions. Each category with at least 3 of them becomes a proposal (key `payee::categoryId`), so Xcel gives `Xcel → Electric` while its single one-off filed as `Home contracts` produces none. A payee never categorized gets one recurrence-only proposal (`categoryId: null`) and can't score above 67.5 (those signals count 1.5x).
+- **Outliers and the amount band**: within a proposal, amounts further than 2.5x from the median (needs 4+ rows) are dropped. The rest define a band (padded 20%). Other-category rows outside the band are not counted against consistency. When outliers or out-of-band categorized rows exist, the proposal carries a suggested amount range for the rule (`suggestedAmountMin/Max`); otherwise payee + category is enough.
+- **Itemised score** (`breakdown: ScoreLine[]`, lines sum to `score`, max in `SCORE_MAX`): category consistency 55 (share of in-band categorized history in this category, full credit at 3+ transactions), volume 15 (full at 5), recurring 10 (distinct months / span, one per month), stable amount 10 (`exp(-3 × CV)` of the trimmed band), regular day 10 (share within ±3 days of the best-fit day). Penalty: -10 when the latest in-band categorized transaction was filed elsewhere (`drift`).
+- **Confidence**: high ≥ 75, medium ≥ 50, else low. `reasons` are the three biggest breakdown details.
+- Also returned: `evidenceCount`, `outlierCount`, `wouldFixCount` (un-approved in-band rows the rule would act on), `monthly` buckets for the pattern bars and `categoryMix` (rows outside the band flagged `excluded`).
+- `unapprovedOnly` (default on) only filters which proposals are listed. Payees an enabled rule already matches (by payee id or payee text pattern) are hidden unless `includeCovered`.
+- "Create rule" opens `/budget/filters/new?payeeId=…` (single payee) or `?matchType=starts_with&pattern=…` (merged spellings), plus `categoryId` and `amountMin`/`amountMax` when suggested; the editor treats those as manual choices and does not overwrite them with its payee-based suggestions.
+- The page uses `RadialGauge` from `fui-components` for the score ring and an expandable "Why this score" panel for the breakdown.

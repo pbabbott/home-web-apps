@@ -338,7 +338,7 @@ export const openApiSpec = createDocument({
     '/candidates': {
       get: {
         summary:
-          'Payees ranked as filter-rule candidates (recurring date and amount score)',
+          'Rule proposals per payee and category, ranked by an itemised 0-100 score (category consistency, volume, recurrence, stable amount, regular day)',
         requestParams: { query: listCandidatesQuerySchema },
         responses: {
           '200': { description: 'Scored candidates, best first' },

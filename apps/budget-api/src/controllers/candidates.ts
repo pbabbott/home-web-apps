@@ -5,7 +5,7 @@ import type { ListCandidatesQuery } from '../schemas/filter-selections';
 
 export const getCandidates = async (req: Request, res: Response) => {
   try {
-    const { planId, unapprovedOnly, includeCovered } =
+    const { planId, unapprovedOnly, includeCovered, sinceMonths } =
       req.query as unknown as ListCandidatesQuery;
 
     res.status(200).json({
@@ -13,6 +13,7 @@ export const getCandidates = async (req: Request, res: Response) => {
         planId,
         unapprovedOnly,
         includeCovered,
+        sinceMonths,
       }),
     });
   } catch (err) {

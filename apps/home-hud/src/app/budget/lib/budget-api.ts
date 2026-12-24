@@ -309,37 +309,88 @@ export async function getYnabReference(planId: string): Promise<YnabReference> {
 
 export type CandidateConfidence = 'high' | 'medium' | 'low';
 
+export type ScoreSignalId =
+  | 'consistency'
+  | 'volume'
+  | 'cadence'
+  | 'amount'
+  | 'date'
+  | 'drift';
+
+/** One itemised line of a candidate's score; lines sum to `score`. */
+export interface ScoreLine {
+  id: ScoreSignalId;
+  label: string;
+  /** Signed: penalties are negative. */
+  points: number;
+  max: number;
+  detail: string;
+}
+
+export interface MonthBucket {
+  /** `YYYY-MM` */
+  month: string;
+  count: number;
+  total: number;
+}
+
+export interface CategoryMixEntry {
+  categoryName: string;
+  count: number;
+  /** Outside the proposal's amount band (e.g. a one-off). */
+  excluded: boolean;
+}
+
 export interface Candidate {
+  /** One per payee and category. */
   key: string;
   payeeName: string;
   payeeNames: string[];
   /** Set only when the group is a single YNAB payee. */
   payeeId: string | null;
   commonPrefix: string;
+  categoryId: string | null;
+  categoryName: string | null;
   score: number;
   confidence: CandidateConfidence;
+  breakdown: ScoreLine[];
+  evidenceCount: number;
+  outlierCount: number;
   transactionCount: number;
   unapprovedCount: number;
+  wouldFixCount: number;
   lastDate: string;
   schedule: string;
+  anchorDay: number;
   amountMin: number;
   amountMax: number;
   amountMean: number;
   amountCv: number;
-  usualCategory: string | null;
+  suggestedAmountMin: number | null;
+  suggestedAmountMax: number | null;
+  monthly: MonthBucket[];
+  categoryMix: CategoryMixEntry[];
   coveredByRule: boolean;
   reasons: string[];
 }
 
 export async function getCandidates(
   planId: string,
-  options: { unapprovedOnly: boolean; includeCovered: boolean },
+  options: {
+    unapprovedOnly: boolean;
+    includeCovered: boolean;
+    sinceMonths?: number;
+  },
 ): Promise<Candidate[]> {
   const query = new URLSearchParams({
     planId,
     unapprovedOnly: String(options.unapprovedOnly),
     includeCovered: String(options.includeCovered),
   });
+
+  if (options.sinceMonths)
+    query.set('sinceMonths', String(options.sinceMonths));
+
   const data = await get<{ candidates: Candidate[] }>(
     `/candidates?${query.toString()}`,
   );
