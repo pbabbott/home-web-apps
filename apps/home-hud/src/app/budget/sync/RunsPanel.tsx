@@ -176,7 +176,10 @@ function RunsPager({
   );
 }
 
-/** Run YNAB Sync + one server-side page of recent runs, each shown as its sync -> transform -> apply pipeline. */
+/**
+ * Run YNAB Sync + one server-side page of recent runs, each shown as its sync -> transform -> apply
+ * pipeline. Collapsed it shows only the latest run; expanded it shows the whole page and the pager.
+ */
 export function RunsPanel({ runsPage }: { runsPage: RunsPage | null }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -187,11 +190,19 @@ export function RunsPanel({ runsPage }: { runsPage: RunsPage | null }) {
   const runs = groupJobsIntoRuns(runsPage?.jobs ?? null);
   const page = runsPage?.page ?? 1;
   const active = runs.some(isActive);
+  // Landing on an older page (?runsPage=N) means the user wants the list, so start expanded.
+  const [open, setOpen] = useState(page > 1);
 
   const goToPage = (next: number) =>
     router.push(next <= 1 ? pathname : `${pathname}?runsPage=${next}`, {
       scroll: false,
     });
+
+  const toggle = () => {
+    // Collapsed always shows the newest run, which lives on page 1.
+    if (open && page > 1) goToPage(1);
+    setOpen(!open);
+  };
 
   // Follow a run to completion without making the user hit Refresh.
   useEffect(() => {
@@ -227,10 +238,15 @@ export function RunsPanel({ runsPage }: { runsPage: RunsPage | null }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
+        <div className="mr-auto flex items-baseline gap-3">
           <Typography variant="h6" component="h2">
             Sync runs
           </Typography>
+          {runsPage && (
+            <Typography variant="body2" component="span">
+              {runsPage.total} total
+            </Typography>
+          )}
         </div>
         <Button
           size="small"
@@ -241,6 +257,21 @@ export function RunsPanel({ runsPage }: { runsPage: RunsPage | null }) {
         </Button>
         <OutlinedButton size="small" onClick={() => setShowMore(!showMore)}>
           {showMore ? 'Fewer actions' : 'More actions'}
+        </OutlinedButton>
+        <OutlinedButton
+          size="small"
+          color="secondary"
+          aria-expanded={open}
+          onClick={toggle}
+        >
+          <span className="inline-flex items-center gap-1">
+            {open ? 'Show less' : 'Show more'}
+            <Icon
+              name="radix-chevron-down"
+              size={16}
+              className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+            />
+          </span>
         </OutlinedButton>
       </div>
 
@@ -302,16 +333,18 @@ export function RunsPanel({ runsPage }: { runsPage: RunsPage | null }) {
       ) : (
         <>
           <ul className="divide-y divide-primary-700/30 border-y border-primary-700/30">
-            {runs.map((run) => (
+            {(open ? runs : runs.slice(0, 1)).map((run) => (
               <RunRow key={run.id} run={run} />
             ))}
           </ul>
-          <RunsPager
-            page={page}
-            pageSize={runsPage.pageSize}
-            total={runsPage.total}
-            onGo={goToPage}
-          />
+          {open && (
+            <RunsPager
+              page={page}
+              pageSize={runsPage.pageSize}
+              total={runsPage.total}
+              onGo={goToPage}
+            />
+          )}
         </>
       )}
     </section>
