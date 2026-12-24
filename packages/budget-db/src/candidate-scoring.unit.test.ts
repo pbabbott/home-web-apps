@@ -167,6 +167,18 @@ describe('scoreCandidates', () => {
     expect(c.wouldFixCount).toBe(1);
   });
 
+  it('lists every transaction with its role', () => {
+    const c = by('xcel energy::electric');
+    const status = (amt: number) =>
+      c.transactions.find((t) => t.amountUnits === amt)!.status;
+
+    expect(c.transactions).toHaveLength(6);
+    expect(status(-678)).toBe('other_category');
+    expect(status(-356)).toBe('included');
+    expect(status(-230)).toBe('would_fix');
+    expect(c.transactions[0].date >= c.transactions[5].date).toBe(true);
+  });
+
   it('does not propose a rule for the single repair', () => {
     expect(result.some((c) => c.key === 'xcel energy::contracts')).toBe(false);
   });

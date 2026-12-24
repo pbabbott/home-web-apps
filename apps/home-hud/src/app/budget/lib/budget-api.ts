@@ -341,6 +341,22 @@ export interface CategoryMixEntry {
   excluded: boolean;
 }
 
+export type CandidateTxnStatus =
+  | 'included'
+  | 'outlier'
+  | 'other_category'
+  | 'would_fix'
+  | 'unmatched';
+
+export interface CandidateTransaction {
+  date: string;
+  payeeName: string;
+  amountUnits: number;
+  categoryName: string | null;
+  approved: boolean;
+  status: CandidateTxnStatus;
+}
+
 export interface Candidate {
   /** One per payee and category. */
   key: string;
@@ -370,6 +386,8 @@ export interface Candidate {
   suggestedAmountMax: number | null;
   monthly: MonthBucket[];
   categoryMix: CategoryMixEntry[];
+  /** Every transaction in the payee group, newest first, with its role. */
+  transactions: CandidateTransaction[];
   coveredByRule: boolean;
   reasons: string[];
 }

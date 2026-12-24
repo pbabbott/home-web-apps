@@ -37,6 +37,7 @@ const candidate = (over: Partial<Candidate> = {}): Candidate => ({
     { month: '2026-02', count: 2, total: 400 },
   ],
   categoryMix: [],
+  transactions: [],
   coveredByRule: false,
   reasons: [],
   ...over,

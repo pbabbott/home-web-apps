@@ -1,6 +1,7 @@
 import { ProgressBar, Typography } from '@abbottland/fui-components';
 import type { Candidate } from '../lib/budget-api';
 import { formatUnits } from '../lib/budget-display';
+import { InspectModal } from './InspectModal';
 import { confidenceTone, formatPoints } from './candidate-helpers';
 
 const barColor = {
@@ -152,6 +153,9 @@ export function ScoreBreakdown({ candidate: c }: { candidate: Candidate }) {
               {c.outlierCount === 1 ? '' : 's'} left out of this category
             </Typography>
           )}
+          <div className="pt-1">
+            <InspectModal candidate={c} />
+          </div>
           {excluded.length > 0 && (
             <Typography variant="caption" className="text-neutral-400">
               Filed elsewhere and outside this range, so they don&apos;t count

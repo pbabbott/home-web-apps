@@ -57,6 +57,30 @@ export type CategoryMixEntry = {
   excluded: boolean;
 };
 
+/**
+ * How a transaction relates to a proposal:
+ * - `included`: evidence the score is built on
+ * - `outlier`: same category, but amount too far from the typical band
+ * - `other_category`: approved under a different category
+ * - `would_fix`: un-approved (or uncategorized) and inside the rule's reach
+ * - `unmatched`: not categorized evidence and outside the amount band
+ */
+export type CandidateTxnStatus =
+  | 'included'
+  | 'outlier'
+  | 'other_category'
+  | 'would_fix'
+  | 'unmatched';
+
+export type CandidateTransaction = {
+  date: string;
+  payeeName: string;
+  amountUnits: number;
+  categoryName: string | null;
+  approved: boolean;
+  status: CandidateTxnStatus;
+};
+
 export type Candidate = {
   /** `<normalized payee>::<categoryId | none>`; one per proposal. */
   key: string;
@@ -101,6 +125,8 @@ export type Candidate = {
   suggestedAmountMax: number | null;
   monthly: MonthBucket[];
   categoryMix: CategoryMixEntry[];
+  /** Every transaction in the payee group, newest first, with its role. */
+  transactions: CandidateTransaction[];
   coveredByRule: boolean;
   /** Short human-readable facts, derived from the breakdown. */
   reasons: string[];
@@ -591,6 +617,21 @@ const buildProposal = (
       )
     : bandRows;
 
+  const statusOf = (r: CandidateSourceRow): CandidateTxnStatus => {
+    if (kept.includes(r)) return 'included';
+    if (dropped.includes(r)) return 'outlier';
+    if (r.approved && r.categoryId != null && r.categoryId !== categoryId)
+      return 'other_category';
+    if (
+      !r.approved &&
+      inBand(band, r) &&
+      (r.categoryId == null || r.categoryId === categoryId)
+    )
+      return 'would_fix';
+
+    return 'unmatched';
+  };
+
   return {
     key: `${group.key}::${categoryId ?? 'none'}`,
     payeeName: mostCommon(group.names) ?? group.names[0],
@@ -633,6 +674,16 @@ const buildProposal = (
       .sort(
         (a, b) => Number(a.excluded) - Number(b.excluded) || b.count - a.count,
       ),
+    transactions: [...group.rows]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((r) => ({
+        date: r.date,
+        payeeName: r.payeeName ?? '',
+        amountUnits: r.amountUnits,
+        categoryName: r.categoryName,
+        approved: r.approved,
+        status: statusOf(r),
+      })),
     coveredByRule: rules.some((r) =>
       ruleCoversPayee(r, group.payeeIds, group.distinctNames),
     ),
