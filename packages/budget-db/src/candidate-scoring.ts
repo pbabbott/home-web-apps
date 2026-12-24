@@ -528,7 +528,7 @@ const buildProposal = (
       label: 'Regular day',
       points: pts(raw.date),
       max: round(SCORE_MAX.date * scale, 1),
-      detail: `${Math.round(dates.withinShare * 100)}% within ±${DATE_TOLERANCE_DAYS} days of the ${ordinal(dates.anchor)}`,
+      detail: `${Math.round(dates.withinShare * 100)}% within ${DATE_TOLERANCE_DAYS} days of the ${ordinal(dates.anchor)}`,
     },
   );
 

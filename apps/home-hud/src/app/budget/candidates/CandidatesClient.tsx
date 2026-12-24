@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Icon } from '@abbottland/fui-icons';
 import {
   OutlinedButton,
   Select,
@@ -18,6 +19,7 @@ import {
   ALL_CONFIDENCE,
   RANGE_OPTIONS,
   categoryOptions,
+  confidenceTone,
   filterCandidates,
   summarize,
   type CandidateFilters,
@@ -31,11 +33,13 @@ const ALL = '__all__';
 const CONFIDENCE_LEVELS: {
   value: CandidateConfidence;
   label: string;
+  /** Threshold text; the icon says at-least, between or below. */
   hint: string;
+  icon: string;
 }[] = [
-  { value: 'high', label: 'High', hint: '≥ 75' },
-  { value: 'medium', label: 'Medium', hint: '50–74' },
-  { value: 'low', label: 'Low', hint: '< 50' },
+  { value: 'high', label: 'High', hint: '75', icon: 'radix-double-arrow-up' },
+  { value: 'medium', label: 'Medium', hint: '50-74', icon: 'radix-dash' },
+  { value: 'low', label: 'Low', hint: '50', icon: 'radix-double-arrow-down' },
 ];
 
 function Stat({
@@ -207,11 +211,7 @@ export function CandidatesClient({
             className="flex flex-col gap-5 p-4 lg:sticky lg:top-4"
             aria-label="Filters"
           >
-            <Typography
-              variant="body1"
-              component="h2"
-              className="text-primary-400"
-            >
+            <Typography variant="body1" component="h2">
               Filters
             </Typography>
 
@@ -234,9 +234,19 @@ export function CandidatesClient({
                     }
                   />
                   <Typography variant="body2" component="span">
-                    {l.label}{' '}
-                    <span className="text-neutral-500">({l.hint})</span>
+                    {l.label}
                   </Typography>
+                  <span className="ml-auto inline-flex items-center gap-1 text-neutral-400">
+                    <Icon
+                      name={l.icon}
+                      size={14}
+                      className={confidenceTone[l.value].text}
+                      title={l.label}
+                    />
+                    <Typography variant="caption" component="span">
+                      {l.hint}
+                    </Typography>
+                  </span>
                 </label>
               ))}
             </div>

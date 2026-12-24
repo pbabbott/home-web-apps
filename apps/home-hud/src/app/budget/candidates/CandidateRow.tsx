@@ -91,7 +91,7 @@ export function CandidateRow({
             )}
           </div>
           <Typography variant="body2" component="div">
-            Payee matches &ldquo;{c.commonPrefix || c.payeeName}&rdquo;
+            Payee matches &quot;{c.commonPrefix || c.payeeName}&quot;
           </Typography>
           <Typography variant="body2" component="div">
             Amount: {range}
@@ -119,7 +119,7 @@ export function CandidateRow({
             label={`${c.payeeName}: matches per month`}
           />
           <Typography variant="caption" className="text-neutral-300">
-            {c.transactionCount} matches · ~{formatUnits(avgPerMonth(c))}/mo ·{' '}
+            {c.transactionCount} matches, ~{formatUnits(avgPerMonth(c))}/mo,{' '}
             <span className={tone.text}>would fix {c.wouldFixCount}</span>
           </Typography>
         </div>
