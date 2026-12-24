@@ -352,13 +352,6 @@ export function CandidatesClient({
               >
                 Reset filters
               </OutlinedButton>
-              <OutlinedButton
-                size="small"
-                color="secondary"
-                onClick={() => router.refresh()}
-              >
-                Refresh
-              </OutlinedButton>
             </div>
           </TransparentPanel>
 
