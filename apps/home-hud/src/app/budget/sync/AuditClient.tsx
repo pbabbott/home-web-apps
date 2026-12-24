@@ -6,7 +6,6 @@ import {
   Timeline,
   Typography,
 } from '@abbottland/fui-components';
-import { useRouter } from 'next/navigation';
 import type { FilterAuditEntry, RunsPage } from '../lib/budget-api';
 import {
   DEFAULT_FILTERS,
@@ -43,7 +42,6 @@ export function AuditClient({
   runsPage: RunsPage | null;
 }) {
   const existingRules = new Set(ruleIds ?? []);
-  const router = useRouter();
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<AuditFilters>(DEFAULT_FILTERS);
   // Server render and hydration bucket days in UTC; the browser's timezone
@@ -105,9 +103,6 @@ export function AuditClient({
               Automation events and transaction history
             </Typography>
           </div>
-          <OutlinedButton size="small" onClick={() => router.refresh()}>
-            Refresh
-          </OutlinedButton>
         </div>
 
         <Typography variant="body2" className="max-w-3xl text-neutral-400">
