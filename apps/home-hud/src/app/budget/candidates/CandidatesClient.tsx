@@ -133,18 +133,10 @@ export function CandidatesClient({
       <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <Typography
-              variant="h1"
-              component="h1"
-              className="text-primary-400"
-            >
+            <Typography variant="h1" component="h1">
               Rule Candidates
             </Typography>
-            <Typography
-              variant="body2"
-              component="p"
-              className="uppercase tracking-widest text-secondary-400"
-            >
+            <Typography variant="body2" component="p">
               Patterns detected from your transaction history
             </Typography>
           </div>
