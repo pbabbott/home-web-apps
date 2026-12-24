@@ -141,9 +141,8 @@ function Item({
       onOpenChange={onOpenChange}
       data-color={color}
       className={extendedTwMerge(
-        'group/item relative bg-neutral-900/60 ring-1 ring-inset ring-neutral-300/10 backdrop-blur-sm transition-shadow',
+        'group/item relative bg-neutral-900/60 ring-1 ring-inset ring-neutral-300/10 backdrop-blur-sm',
         'before:absolute before:left-0 before:top-0 before:h-full before:w-0.5 before:bg-[var(--fui-timeline-accent)]',
-        'hover:ring-[var(--fui-timeline-accent)]/40 hover:shadow-[0_0_16px_-4px_var(--fui-timeline-accent)]',
         className,
       )}
       style={
