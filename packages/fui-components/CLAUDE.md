@@ -62,6 +62,7 @@ What's available for building UIs (blog, home-hud, diagram-maker, …). Source: 
 - **Timeline** – compound `Timeline.Root/Group/Item`: glowing vertical rail, chamfered date chips with meta, event dots (`color`, `pulse`) and optional Radix-Collapsible detail; audit logs / histories.
 - **Comparator** – two value pills joined by a connector that breaks when they differ (color, `inSync`, label, captions); sync/status checks.
 - **SegmentedProgressBar** – step progress bar with shimmering current segment; multi-step flows.
+- **ProgressBar** – square glowing progress bar (`value`/`max`, `color`, `glow`, `animated`, `delay`, `height`) that grows in on mount; scores, quotas and breakdown lines.
 - **RadialGauge** – futuristic SVG score ring (tick rings, glowing arc, scanner, big centre value; `value` 0-100, `color`, `size`, `label`, `animated`); scores and confidence readouts.
 
 **Diagram** (React Flow based; used by diagram-maker)

@@ -1,7 +1,13 @@
-import { Typography } from '@abbottland/fui-components';
+import { ProgressBar, Typography } from '@abbottland/fui-components';
 import type { Candidate } from '../lib/budget-api';
 import { formatUnits } from '../lib/budget-display';
 import { confidenceTone, formatPoints } from './candidate-helpers';
+
+const barColor = {
+  high: 'success',
+  medium: 'warning',
+  low: 'secondary',
+} as const;
 
 /** The itemised score: every line, its bar against its max, and the total. */
 export function ScoreBreakdown({ candidate: c }: { candidate: Candidate }) {
@@ -22,11 +28,6 @@ export function ScoreBreakdown({ candidate: c }: { candidate: Candidate }) {
         <ul className="flex flex-col gap-3">
           {c.breakdown.map((line, i) => {
             const negative = line.points < 0;
-            const pct =
-              line.max > 0
-                ? Math.min(100, (Math.abs(line.points) / line.max) * 100)
-                : 0;
-
             return (
               <li
                 key={line.id}
@@ -49,15 +50,14 @@ export function ScoreBreakdown({ candidate: c }: { candidate: Candidate }) {
                     <span className="text-neutral-500"> / {line.max}</span>
                   )}
                 </Typography>
-                <div className="col-span-2 h-1.5 bg-neutral-700">
-                  <div
-                    className={`cand-fill h-full ${negative ? 'bg-error-500' : tone.bar}`}
-                    style={{
-                      width: `${pct}%`,
-                      animationDelay: `${i * 80}ms`,
-                    }}
-                  />
-                </div>
+                <ProgressBar
+                  className="col-span-2"
+                  value={Math.abs(line.points)}
+                  max={line.max > 0 ? line.max : 1}
+                  color={negative ? 'error' : barColor[c.confidence]}
+                  delay={i * 80}
+                  aria-label={line.label}
+                />
                 <Typography
                   variant="caption"
                   component="span"
