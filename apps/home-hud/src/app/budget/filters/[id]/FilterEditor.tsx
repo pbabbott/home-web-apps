@@ -58,6 +58,10 @@ export interface RuleInitial {
   payeeId: string | null;
   payeeMatchType: PayeeMatchType | null;
   payeePattern: string | null;
+  /** Optional: category and signed amount range (currency units). */
+  categoryId?: string | null;
+  amountMin?: string | null;
+  amountMax?: string | null;
 }
 
 interface CategorySuggestion {
@@ -144,13 +148,17 @@ export function FilterEditor({
     rule?.payeeMatchType ?? seed?.payeeMatchType ?? 'starts_with',
   );
   const [min, setMin] = useState(
-    milliunitsToUnits(rule?.amountMinMilliunits ?? null),
+    rule
+      ? milliunitsToUnits(rule.amountMinMilliunits ?? null)
+      : (seed?.amountMin ?? ''),
   );
   const [max, setMax] = useState(
-    milliunitsToUnits(rule?.amountMaxMilliunits ?? null),
+    rule
+      ? milliunitsToUnits(rule.amountMaxMilliunits ?? null)
+      : (seed?.amountMax ?? ''),
   );
   const [categoryId, setCategoryId] = useState<string | null>(
-    rule?.categoryId ?? null,
+    rule?.categoryId ?? seed?.categoryId ?? null,
   );
   const [autoApprove, setAutoApprove] = useState(rule?.autoApprove ?? true);
 
@@ -163,11 +171,16 @@ export function FilterEditor({
 
   // Payee -> usual category. An existing rule's category counts as a manual
   // choice, so it is never overwritten by a suggestion.
-  const categoryTouched = useRef(rule?.categoryId != null);
+  const categoryTouched = useRef(
+    (rule?.categoryId ?? seed?.categoryId ?? null) != null,
+  );
   const suggestRequestId = useRef(0);
   const [suggestion, setSuggestion] = useState<CategorySuggestion | null>(null);
   const amountTouched = useRef(
-    rule?.amountMinMilliunits != null || rule?.amountMaxMilliunits != null,
+    rule?.amountMinMilliunits != null ||
+      rule?.amountMaxMilliunits != null ||
+      seed?.amountMin != null ||
+      seed?.amountMax != null,
   );
   const [amountSuggestion, setAmountSuggestion] =
     useState<AmountSuggestion | null>(null);

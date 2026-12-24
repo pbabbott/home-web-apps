@@ -587,6 +587,27 @@ export const ICON_REGISTRY: FuiIconDefinition[] = [
     source: 'radix',
     keywords: ['alert', 'caution', 'attention', 'flag', 'triangle'],
   },
+  {
+    id: 'radix-double-arrow-up',
+    label: 'Double arrow up',
+    slug: 'DoubleArrowUpIcon',
+    source: 'radix',
+    keywords: ['high', 'increase', 'above', 'at least', 'up'],
+  },
+  {
+    id: 'radix-double-arrow-down',
+    label: 'Double arrow down',
+    slug: 'DoubleArrowDownIcon',
+    source: 'radix',
+    keywords: ['low', 'decrease', 'below', 'under', 'down'],
+  },
+  {
+    id: 'radix-dash',
+    label: 'Dash',
+    slug: 'DashIcon',
+    source: 'radix',
+    keywords: ['medium', 'between', 'range', 'minus', 'middle'],
+  },
 ];
 
 export function lookupById(id: string): FuiIconDefinition | undefined {
