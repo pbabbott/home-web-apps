@@ -32,10 +32,17 @@ export type TimeseriesSample = {
   values: { t: number; value: number }[];
 };
 
+type InstantSample = { metric: Record<string, string>; value: number };
+
 /** Instant PromQL query. Best-effort: returns `[]` on any failure (timeout, non-200, malformed body) rather than throwing. */
-export async function queryInstant(
+export async function queryInstant(promql: string): Promise<InstantSample[]> {
+  return (await tryQueryInstant(promql)) ?? [];
+}
+
+/** Like {@link queryInstant}, but `null` on failure, so "unreachable" can be told apart from "no data". */
+export async function tryQueryInstant(
   promql: string,
-): Promise<{ metric: Record<string, string>; value: number }[]> {
+): Promise<InstantSample[] | null> {
   const url = `${config.prometheusUrl}${QUERY_PATH}?query=${encodeURIComponent(promql)}`;
 
   try {
@@ -47,12 +54,12 @@ export async function queryInstant(
       console.warn(
         `[prometheus] query returned ${response.status} for: ${promql}`,
       );
-      return [];
+      return null;
     }
 
     const body = (await response.json()) as PrometheusVectorResponse;
 
-    if (body.status !== 'success') return [];
+    if (body.status !== 'success') return null;
 
     return body.data.result.map((sample) => ({
       metric: sample.metric,
@@ -60,7 +67,7 @@ export async function queryInstant(
     }));
   } catch (err) {
     console.warn(`[prometheus] query failed for: ${promql}`, err);
-    return [];
+    return null;
   }
 }
 
@@ -71,6 +78,16 @@ export async function queryRange(
   endSec: number,
   stepSec: number,
 ): Promise<TimeseriesSample[]> {
+  return (await tryQueryRange(promql, startSec, endSec, stepSec)) ?? [];
+}
+
+/** Range version of {@link tryQueryInstant}. */
+export async function tryQueryRange(
+  promql: string,
+  startSec: number,
+  endSec: number,
+  stepSec: number,
+): Promise<TimeseriesSample[] | null> {
   const params = new URLSearchParams({
     query: promql,
     start: String(startSec),
@@ -88,12 +105,12 @@ export async function queryRange(
       console.warn(
         `[prometheus] range query returned ${response.status} for: ${promql}`,
       );
-      return [];
+      return null;
     }
 
     const body = (await response.json()) as PrometheusMatrixResponse;
 
-    if (body.status !== 'success') return [];
+    if (body.status !== 'success') return null;
 
     return body.data.result.map((sample) => ({
       metric: sample.metric,
@@ -101,7 +118,7 @@ export async function queryRange(
     }));
   } catch (err) {
     console.warn(`[prometheus] range query failed for: ${promql}`, err);
-    return [];
+    return null;
   }
 }
 

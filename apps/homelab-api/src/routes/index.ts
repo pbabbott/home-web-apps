@@ -15,13 +15,18 @@ import { mapsRouter } from './maps';
 import { mediaRouter } from './media';
 import { mcpRouter } from './mcp';
 import { podsRouter } from './pods';
+import { DB_BACKED_PATHS, requireDb } from './require-db';
+import { servicesRouter } from './services';
 
 export { MCP_ROUTE } from './mcp';
 
 export const createRouter = (): Router => {
   const router = Router();
 
+  router.use(DB_BACKED_PATHS, requireDb);
+
   router.use(
+    servicesRouter,
     mapsRouter,
     hostsRouter,
     mediaRouter,

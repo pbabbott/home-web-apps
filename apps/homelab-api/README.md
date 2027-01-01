@@ -8,7 +8,8 @@ The purpose of this document is to explain what `homelab-api` is and how the app
 
 Routes:
 
-- `GET /healthz` / `GET /readyz` — liveness/readiness checks (from `@abbottland/express`).
+- `GET /healthz` — liveness and readiness check (from `@abbottland/express`). It passes without the database, see [Running without the database](#running-without-the-database).
+- `GET /services`, `GET /services/:id` — status of the key services (Postgres, Redis, NFS, Plex, Harbor, Pi-hole) for `/infra/services`, from the blackbox probes in Prometheus; the detail route adds 24h of history, the last outage and Harbor's components (`HARBOR_HEALTH_URL`). The list lives in `src/services/service-catalog.ts`; each id matches a `Probe` in `home-kubernetes`.
 - `GET /maps/:type` — cluster topology map (`nodes`/`pods`) for the `/infra/cluster-map` page.
 - `GET /media/disk-space` — usage of the NAS media share (`/share/Media` on `room_of_requirement`) from Prometheus, for the `/media` page.
 - `GET /media/gluetun-sync/logs` — recent log lines of the `gluetun-sync` container (media namespace) via the Kubernetes API; `?tail=` (default 200, max 1000). Needs `pods/log` RBAC.
@@ -23,7 +24,11 @@ Routes:
 - `/backup-destinations`, `/backup-jobs`, `/backup-job-items`, `/sources/:id/backup-jobs`, `/sources/:id/backup-coverage` — copying approved inventory to an NFS destination (see [Exodus backup](#exodus-backup)).
 - `GET /docs` — interactive Swagger UI for the routes above. The URL is also logged at startup.
 
-Schema and migrations live in `@abbottland/homelab-db` (`packages/homelab-db`); `homelab-api` applies pending migrations itself at startup, same pattern as `video-api`.
+Schema and migrations live in `@abbottland/homelab-db` (`packages/homelab-db`); `homelab-api` applies pending migrations itself at startup.
+
+### Running without the database
+
+Postgres is on the NAS, and `/services` has to work while the NAS is down. The server starts first and retries migrations in the background (1s, doubling to 30s). Until they succeed, DB-backed routes (`/hosts`, Exodus, backup, audit events, `/mcp`) answer `503`; `/services`, `/maps`, `/media` and `/pods` work as usual. `/healthz` stays green on purpose, so Kubernetes keeps sending traffic.
 
 ## Development Procedure
 

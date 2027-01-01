@@ -14,7 +14,16 @@ export type PostgresConnectionOptions = {
 };
 
 export const createDb = (options: PostgresConnectionOptions): Database => {
-  const pool = new Pool(options);
+  // Without a timeout, queries hang while the database host is rebooting.
+  const pool = new Pool({ connectionTimeoutMillis: 5000, ...options });
+
+  // A dropped connection is emitted as an 'error' event, which crashes the
+  // process when unhandled. Idle clients report it on the pool, checked-out
+  // ones on the client.
+  const logError = (err: Error) =>
+    console.error('Postgres connection error:', err.message);
+  pool.on('error', logError);
+  pool.on('connect', (client) => client.on('error', logError));
 
   return drizzle(pool, { schema });
 };
