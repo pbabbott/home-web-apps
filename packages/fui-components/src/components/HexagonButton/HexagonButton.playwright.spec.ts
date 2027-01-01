@@ -65,4 +65,12 @@ test.describe('HexagonButton Visual Regression Tests', () => {
       SCREENSHOT_OPTIONS,
     );
   });
+
+  test('flat-orientation', async ({ page }) => {
+    await gotoStory(page, 'buttons-navigation-hexagonbutton--flat-orientation');
+    await expect(page.locator('#storybook-root')).toHaveScreenshot(
+      'buttons-navigation-hexagonbutton--flat-orientation.png',
+      SCREENSHOT_OPTIONS,
+    );
+  });
 });

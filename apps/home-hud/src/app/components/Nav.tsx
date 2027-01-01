@@ -17,6 +17,7 @@ const NAV_ITEMS: ConnectedNavItem[] = [
     children: [
       { id: '/infra/hosts', label: 'Hosts' },
       { id: '/infra/cluster-map', label: 'Cluster Map' },
+      { id: '/infra/services', label: 'Services' },
       { id: '/infra/viz', label: '3D Model Viewer' },
     ],
   },

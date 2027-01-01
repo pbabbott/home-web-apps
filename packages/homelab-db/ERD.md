@@ -24,6 +24,17 @@ erDiagram
     backup_job_items |o--o{ backup_job_items : "covered_by_job_item_id (SET NULL)"
     backup_job_items ||--o{ backup_entries : "job_item_id (CASCADE)"
 
+    wall_services {
+        uuid id PK
+        int slot UK "1-20"
+        text builtin_id UK "nullable; set = moved built-in"
+        text name "nullable"
+        service_check_type check_type "nullable: http | tcp | redis"
+        text target "nullable"
+        text[] used_by
+        timestamptz created_at
+    }
+
     hosts {
         uuid id PK
         text name
@@ -268,3 +279,5 @@ erDiagram
 - **Backup counts are derived** from job items and entries, never stored. Coverage is derived too: an inventory item is covered at a destination when some `verified` job item for it exists in a job to that destination.
 - **Backup audit.** `audit_events` gained `destination_id`, `backup_job_id` and `backup_job_item_id`, with no foreign keys for the same reason as the others.
 - **Exclusion rules removed (migration `0018`).** The `exclusion_rules` table, `exclusion_rule_scope` enum, `audit_events.exclusion_rule_id` (and its index) were dropped, and the `exclusion_rule.*` and `queue_items.excluded` audit events were deleted.
+
+- **Services wall (`0019`).** `wall_services` has no relations. A row is either a service registered in the UI (`name`, `check_type` and `target` all set, enforced by a CHECK) or the new position of a built-in service (`builtin_id`), whose definition lives in `homelab-api`.

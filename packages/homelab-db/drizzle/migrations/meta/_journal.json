@@ -134,6 +134,13 @@
       "when": 1795294400668,
       "tag": "0018_remove_exclusion_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798842134204,
+      "tag": "0019_wall_services",
+      "breakpoints": true
     }
   ]
 }

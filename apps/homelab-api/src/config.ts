@@ -38,6 +38,11 @@ export class ApplicationConfig {
   @EnvironmentVariable({ variableType: EnvironmentVariableType.NUMBER })
   prometheusQueryWindowSeconds: number = 300;
 
+  /** Harbor health endpoint, read for the per-component list on /services/harbor. */
+  @EnvironmentVariable()
+  harborHealthUrl: string =
+    'https://harbor.local.abbottland.io/api/v2.0/health';
+
   @ConfigSection({ sectionPrefix: 'POSTGRES' })
   postgres = new PostgresConfig();
 }

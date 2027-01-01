@@ -10,10 +10,22 @@ import {
 /** Drives idle fill/border/glow when a tile represents a live health status rather than plain idle/hover/active chrome. */
 export type HexStatus = 'healthy' | 'warning' | 'error' | 'unknown';
 
-function hexPoints(cx: number, cy: number, r: number): [number, number][] {
+/** `pointy` has a vertex at the top; `flat` has a flat top edge. */
+export type HexOrientation = 'pointy' | 'flat';
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+function hexPoints(
+  cx: number,
+  cy: number,
+  r: number,
+  startAngle: number,
+): [number, number][] {
   return Array.from({ length: 6 }, (_, i) => {
-    const angle = (Math.PI / 180) * (60 * i - 30);
-    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+    const angle = (Math.PI / 180) * (60 * i + startAngle);
+    // Rounded: Math.cos/sin differ in the last digits between Node and
+    // browsers, which React reports as a hydration mismatch.
+    return [round(cx + r * Math.cos(angle)), round(cy + r * Math.sin(angle))];
   });
 }
 
@@ -27,9 +39,21 @@ export const R = 45;
 export const STROKE_R = 43;
 export const PERIMETER_APPROX = 6 * STROKE_R;
 
-export const outerPolyStr = pointsToString(hexPoints(CX, CY, R));
-export const borderPolyStr = pointsToString(hexPoints(CX, CY, STROKE_R));
-export const innerGlowPtsStr = pointsToString(hexPoints(CX, CY, STROKE_R - 5));
+const geometry = (startAngle: number, clipId: string) => ({
+  clipId,
+  outer: pointsToString(hexPoints(CX, CY, R, startAngle)),
+  border: pointsToString(hexPoints(CX, CY, STROKE_R, startAngle)),
+  innerGlow: pointsToString(hexPoints(CX, CY, STROKE_R - 5, startAngle)),
+});
+
+// Clip ids are document-wide, so each orientation needs its own.
+export const HEX_GEOMETRY: Record<
+  HexOrientation,
+  ReturnType<typeof geometry>
+> = {
+  pointy: geometry(-30, 'hexClip'),
+  flat: geometry(0, 'hexClipFlat'),
+};
 
 export const COLORS = {
   textColorIdle: neutral[400],

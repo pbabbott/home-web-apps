@@ -244,6 +244,7 @@ export {
 export {
   HexagonButton,
   type HexagonButtonProps,
+  type HexOrientation,
   type HexStatus,
 } from './components/HexagonButton/HexagonButton';
 export {
@@ -251,6 +252,11 @@ export {
   type TiledHexagonsProps,
   type TiledHexagonTile,
 } from './components/TiledHexagons/TiledHexagons';
+export {
+  HexagonCluster,
+  type HexagonClusterProps,
+  type HexagonClusterTile,
+} from './components/HexagonCluster/HexagonCluster';
 
 // Comparator
 export {

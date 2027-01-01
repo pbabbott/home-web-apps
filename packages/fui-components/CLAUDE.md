@@ -37,6 +37,7 @@ What's available for building UIs (blog, home-hud, diagram-maker, …). Source: 
 - **ChevronToggle** – expand/collapse chevron button (`open`, `aria-label`) that flips upward when open; use alone or as a Radix `Collapsible.Trigger asChild` (Timeline rows, filter rule rows).
 - **HexagonButton** – hexagonal status-aware button with shimmer/sparks; featured or stateful actions.
 - **TiledHexagons** – honeycomb grid of hexagon tiles; launchers and icon menus.
+- **HexagonCluster** – flat-top hexagons at given grid positions, scaled to fit; freeform honeycomb shapes.
 - **NavBar** – top navigation container with decorative line; site header.
 - **NavItem** – polymorphic nav link with icons and connector lines; items inside NavBar.
 - **ConnectedNav** – two-level nav: NavBar plus an indented subnav joined by a traced line with a ringed joint and a one-shot spark on selection; sectioned site navigation.

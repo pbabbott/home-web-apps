@@ -17,6 +17,7 @@ import { hostsPaths } from './hosts';
 import { mapsPaths } from './maps';
 import { mediaPaths } from './media';
 import { podsPaths } from './pods';
+import { servicesPaths } from './services';
 
 /**
  * Gives every operation without its own tags the tag of the domain module it
@@ -66,6 +67,7 @@ export const openApiSpec = createDocument({
     'Maps',
     'Media',
     'Pods',
+    'Services',
     'Health',
   ].map((name) => ({ name })),
   paths: {
@@ -73,6 +75,7 @@ export const openApiSpec = createDocument({
     ...tagged('Maps', mapsPaths),
     ...tagged('Media', mediaPaths),
     ...tagged('Pods', podsPaths),
+    ...tagged('Services', servicesPaths),
     ...tagged('Sources', sourcesPaths),
     ...tagged('Sources', sourceConnectionsPaths),
     ...tagged('Discovery Jobs', discoveryJobsPaths),

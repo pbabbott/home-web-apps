@@ -8,7 +8,10 @@ The purpose of this document is to explain what `homelab-api` is and how the app
 
 Routes:
 
-- `GET /healthz` / `GET /readyz` — liveness/readiness checks (from `@abbottland/express`).
+- `GET /healthz` — liveness and readiness check (from `@abbottland/express`). It passes without the database, see [Running without the database](#running-without-the-database).
+- `GET /services`, `GET /services/:id` — every service on the 20 hexagon wall at `/infra/services` with its status from the blackbox probes in Prometheus; the detail route adds 24h of history, the last outage and Harbor's components (`HARBOR_HEALTH_URL`). The six built-ins live in `src/services/service-catalog.ts`, each id matching a `Probe` in `home-kubernetes`; others are added through the API and stored in Postgres (`wall_services`). Without the database the built-ins still show, plus the last read copy of the others, and `registryAvailable` is `false`.
+- `POST /services`, `PATCH /services/:id`, `DELETE /services/:id` — register (`slot` 1-20, `name`, `checkType` `http`|`tcp`|`redis`, `target` URL or host:port, optional `usedBy`), move or edit, and remove. Built-ins can only be moved. A used hexagon answers `409`, no database `503`.
+- `GET /services/targets` — Prometheus HTTP service discovery list of the added services, consumed by a `ScrapeConfig` in `home-kubernetes`. `503` while the registry is unknown. There is no authentication on this API, so anyone on the LAN can register a URL that the cluster will then request.
 - `GET /maps/:type` — cluster topology map (`nodes`/`pods`) for the `/infra/cluster-map` page.
 - `GET /media/disk-space` — usage of the NAS media share (`/share/Media` on `room_of_requirement`) from Prometheus, for the `/media` page.
 - `GET /media/gluetun-sync/logs` — recent log lines of the `gluetun-sync` container (media namespace) via the Kubernetes API; `?tail=` (default 200, max 1000). Needs `pods/log` RBAC.
@@ -23,7 +26,11 @@ Routes:
 - `/backup-destinations`, `/backup-jobs`, `/backup-job-items`, `/sources/:id/backup-jobs`, `/sources/:id/backup-coverage` — copying approved inventory to an NFS destination (see [Exodus backup](#exodus-backup)).
 - `GET /docs` — interactive Swagger UI for the routes above. The URL is also logged at startup.
 
-Schema and migrations live in `@abbottland/homelab-db` (`packages/homelab-db`); `homelab-api` applies pending migrations itself at startup, same pattern as `video-api`.
+Schema and migrations live in `@abbottland/homelab-db` (`packages/homelab-db`); `homelab-api` applies pending migrations itself at startup.
+
+### Running without the database
+
+Postgres is on the NAS, and `/services` has to work while the NAS is down. The server starts first and retries migrations in the background (1s, doubling to 30s). Until they succeed, DB-backed routes (`/hosts`, Exodus, backup, audit events, `/mcp`) answer `503`; `/services`, `/maps`, `/media` and `/pods` work as usual. `/healthz` stays green on purpose, so Kubernetes keeps sending traffic.
 
 ## Development Procedure
 

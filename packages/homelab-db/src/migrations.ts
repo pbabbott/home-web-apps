@@ -47,7 +47,10 @@ const MIGRATION_LOCK_ID = 81_304_002;
 export const runMigrationsWithLock = async (
   options: PostgresConnectionOptions,
 ): Promise<void> => {
-  const client = new Client(options);
+  const client = new Client({ connectionTimeoutMillis: 5000, ...options });
+  client.on('error', (err) =>
+    console.error('Postgres connection error:', err.message),
+  );
   await client.connect();
 
   try {
