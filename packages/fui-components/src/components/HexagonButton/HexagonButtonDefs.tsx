@@ -1,6 +1,12 @@
-import { outerPolyStr } from './constants';
+import { HEX_GEOMETRY, type HexOrientation } from './constants';
 
-export function HexagonButtonDefs() {
+export function HexagonButtonDefs({
+  orientation,
+}: {
+  orientation: HexOrientation;
+}) {
+  const { clipId, outer } = HEX_GEOMETRY[orientation];
+
   return (
     <defs>
       <linearGradient id="shimmerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -17,8 +23,8 @@ export function HexagonButtonDefs() {
         <stop offset="50%" stopColor="white" stopOpacity="0.04" />
         <stop offset="100%" stopColor="white" stopOpacity="0" />
       </linearGradient>
-      <clipPath id="hexClip">
-        <polygon points={outerPolyStr} />
+      <clipPath id={clipId}>
+        <polygon points={outer} />
       </clipPath>
       <filter id="travelGlow" x="-50%" y="-50%" width="200%" height="200%">
         <feGaussianBlur stdDeviation="2.5" result="blur" />

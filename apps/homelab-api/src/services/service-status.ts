@@ -1,6 +1,7 @@
 import { tryQueryInstant, tryQueryRange } from '../api/prometheus/client';
 import { config } from '../config';
-import { SERVICE_CATALOG, type ServiceDefinition } from './service-catalog';
+import type { ServiceDefinition } from './service-catalog';
+import { loadWall } from './wall-registry';
 
 const JOB = 'job="blackbox-services"';
 const HISTORY_SECONDS = 24 * 60 * 60;
@@ -198,20 +199,22 @@ async function fetchHarborComponents(): Promise<HarborComponent[] | null> {
 }
 
 export async function listServices() {
-  const readings = await readCurrent();
+  const [wall, readings] = await Promise.all([loadWall(), readCurrent()]);
 
   return {
     prometheusReachable: readings !== null,
+    registryAvailable: wall.available,
     checkedAt: new Date().toISOString(),
-    services: SERVICE_CATALOG.map((definition) =>
+    services: wall.services.map((definition) =>
       summarize(definition, readings),
     ),
   };
 }
 
-/** `undefined` for an id that is not in the catalog. */
+/** `undefined` for an id that is not on the wall. */
 export async function getService(id: string) {
-  const definition = SERVICE_CATALOG.find((service) => service.id === id);
+  const wall = await loadWall();
+  const definition = wall.services.find((service) => service.id === id);
   if (!definition) return undefined;
 
   const end = Math.floor(Date.now() / 1000);

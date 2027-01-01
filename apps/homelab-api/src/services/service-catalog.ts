@@ -1,20 +1,31 @@
-export type ServiceGroup = 'data' | 'apps' | 'network';
+import type { ServiceCheckType } from '@abbottland/homelab-db';
 
 export type ServiceDefinition = {
-  /** Matches the `service` label on the Probe in home-kubernetes. */
+  /** Matches the `service` label Prometheus puts on the probe results. */
   id: string;
   name: string;
-  group: ServiceGroup;
+  /** Position on the wall, 1-20. */
+  slot: number;
+  /** Probe defined in home-kubernetes; can be moved but not edited here. */
+  builtIn: boolean;
+  /** null for built-ins. */
+  checkType: ServiceCheckType | null;
   check: { description: string; target: string; portOnly: boolean };
   usedBy: string[];
 };
 
-// Deliberately code, not Postgres: this has to load while the NAS is down.
-export const SERVICE_CATALOG: ServiceDefinition[] = [
+export type BuiltInService = Omit<
+  ServiceDefinition,
+  'slot' | 'builtIn' | 'checkType'
+> & { defaultSlot: number };
+
+// Deliberately code, not Postgres: these have to load while the NAS is down.
+// Only a moved position is stored in the database.
+export const SERVICE_CATALOG: BuiltInService[] = [
   {
     id: 'postgres',
     name: 'Postgres',
-    group: 'data',
+    defaultSlot: 1,
     check: {
       description: 'TCP connect',
       target: 'nas.local.abbottland.io:5432',
@@ -32,7 +43,7 @@ export const SERVICE_CATALOG: ServiceDefinition[] = [
   {
     id: 'redis',
     name: 'Redis',
-    group: 'data',
+    defaultSlot: 2,
     check: {
       description: 'PING, expects PONG',
       target: 'nas.local.abbottland.io:6379',
@@ -43,7 +54,7 @@ export const SERVICE_CATALOG: ServiceDefinition[] = [
   {
     id: 'nfs',
     name: 'NFS',
-    group: 'data',
+    defaultSlot: 4,
     check: {
       description: 'TCP connect',
       target: 'nas.local.abbottland.io:2049',
@@ -59,7 +70,7 @@ export const SERVICE_CATALOG: ServiceDefinition[] = [
   {
     id: 'plex',
     name: 'Plex',
-    group: 'apps',
+    defaultSlot: 11,
     check: {
       description: 'HTTP 200 from /identity',
       target: 'http://192.168.4.124:32400/identity',
@@ -70,7 +81,7 @@ export const SERVICE_CATALOG: ServiceDefinition[] = [
   {
     id: 'harbor',
     name: 'Harbor',
-    group: 'apps',
+    defaultSlot: 9,
     check: {
       description:
         'Health API reports every component healthy. History counts degraded time as down',
@@ -82,7 +93,7 @@ export const SERVICE_CATALOG: ServiceDefinition[] = [
   {
     id: 'pihole',
     name: 'Pi-hole',
-    group: 'network',
+    defaultSlot: 15,
     check: {
       description: 'DNS lookup of nas.local.abbottland.io',
       target: '192.168.4.144:53',

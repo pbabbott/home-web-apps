@@ -1,13 +1,14 @@
 import {
-  outerPolyStr,
-  borderPolyStr,
-  innerGlowPtsStr,
+  HEX_GEOMETRY,
+  type HexOrientation,
   PERIMETER_APPROX,
   TRANSITION,
 } from './constants';
 import type { HexagonButtonStyles } from './useHexagonButtonStyles';
 
-export type HexagonButtonLayersProps = HexagonButtonStyles;
+export type HexagonButtonLayersProps = HexagonButtonStyles & {
+  orientation: HexOrientation;
+};
 
 export function HexagonButtonLayers(styles: HexagonButtonLayersProps) {
   const {
@@ -26,18 +27,22 @@ export function HexagonButtonLayers(styles: HexagonButtonLayersProps) {
     travelRingAnimation,
     travelRing2Animation,
   } = styles;
+  const { clipId, outer, border, innerGlow } = HEX_GEOMETRY[styles.orientation];
+  // Flat hexagons are tiled with overlapping boxes, so only the hexagon itself
+  // takes the pointer.
+  const hitArea = styles.orientation === 'flat' ? 'auto' : undefined;
 
   return (
     <>
       <polygon
-        points={outerPolyStr}
+        points={outer}
         fill={fillColor}
-        style={{ transition: `fill ${TRANSITION}` }}
+        style={{ transition: `fill ${TRANSITION}`, pointerEvents: hitArea }}
       />
 
-      <g clipPath="url(#hexClip)">
+      <g clipPath={`url(#${clipId})`}>
         <polygon
-          points={outerPolyStr}
+          points={outer}
           fill="url(#shimmerGrad)"
           opacity={shimmerOpacity}
           style={{
@@ -48,9 +53,9 @@ export function HexagonButtonLayers(styles: HexagonButtonLayersProps) {
         />
       </g>
 
-      <g clipPath="url(#hexClip)">
+      <g clipPath={`url(#${clipId})`}>
         <polygon
-          points={outerPolyStr}
+          points={outer}
           fill="url(#glossGrad)"
           opacity={glossOpacity}
           style={{
@@ -61,7 +66,7 @@ export function HexagonButtonLayers(styles: HexagonButtonLayersProps) {
       </g>
 
       <polygon
-        points={innerGlowPtsStr}
+        points={innerGlow}
         fill="none"
         stroke={innerGlowStroke}
         strokeWidth={8}
@@ -74,7 +79,7 @@ export function HexagonButtonLayers(styles: HexagonButtonLayersProps) {
       />
 
       <polygon
-        points={borderPolyStr}
+        points={border}
         fill="none"
         stroke={borderColor}
         strokeWidth={borderWidth}
@@ -84,7 +89,7 @@ export function HexagonButtonLayers(styles: HexagonButtonLayersProps) {
       />
 
       <polygon
-        points={borderPolyStr}
+        points={border}
         fill="none"
         stroke={travelRingStroke}
         strokeWidth={2.5}
@@ -100,7 +105,7 @@ export function HexagonButtonLayers(styles: HexagonButtonLayersProps) {
         }}
       />
       <polygon
-        points={borderPolyStr}
+        points={border}
         fill="none"
         stroke={travelRing2Stroke}
         strokeWidth={2.5}

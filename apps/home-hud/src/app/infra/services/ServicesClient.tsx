@@ -2,13 +2,20 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { TiledHexagons, Typography } from '@abbottland/fui-components';
+import { HexagonCluster, Typography } from '@abbottland/fui-components';
+import { DetailPanel } from '../../components/DetailPanel';
+import { ServiceControls } from './ServiceControls';
 import { ServiceDetailPanel } from './ServiceDetailPanel';
-import { getServiceDetail } from './lib/actions';
-import { formatResponseTime, GROUPS } from './lib/display';
+import { ServiceForm } from './ServiceForm';
+import { addService, getServiceDetail, updateService } from './lib/actions';
+import { formatResponseTime } from './lib/display';
 import type { ServiceDetail, ServiceSummary } from './lib/homelab-api';
+import { SLOTS } from './lib/wall';
 
 const REFRESH_MS = 30_000;
+
+/** A registered service is followed by id, so it stays selected when moved. */
+type Selection = { id: string } | { slot: number } | null;
 
 export function ServicesClient({
   services,
@@ -18,11 +25,29 @@ export function ServicesClient({
   problem: string | null;
 }) {
   const router = useRouter();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [editing, setEditing] = useState(false);
   // Keyed by service id, so a late response for a deselected service is unused.
   const [details, setDetails] = useState<Record<string, ServiceDetail | null>>(
     {},
   );
+
+  const selected = services.find(
+    (service) =>
+      selection &&
+      ('id' in selection
+        ? service.id === selection.id
+        : service.slot === selection.slot),
+  );
+  const emptySlot =
+    !selected && selection && 'slot' in selection ? selection.slot : null;
+  const selectedId = selected?.id ?? null;
+
+  const select = (next: Selection) => {
+    setSelection(next);
+    setEditing(false);
+  };
+  const close = () => select(null);
 
   // Keeps status current while waiting for the NAS to come back.
   useEffect(() => {
@@ -41,56 +66,123 @@ export function ServicesClient({
       });
   }, [selectedId, services]);
 
-  const selected = services.find((service) => service.id === selectedId);
+  const tiles = SLOTS.map(({ slot, column, row }) => {
+    const service = services.find((other) => other.slot === slot);
+    const active = service ? service === selected : slot === emptySlot;
+
+    return {
+      column,
+      row,
+      label: service?.name ?? '+',
+      lowerLabel: service && formatResponseTime(service.responseTimeMs),
+      status: service?.status,
+      dimmed: !service,
+      ariaLabel: service
+        ? `${service.name}, ${service.status}`
+        : `Empty hexagon ${slot}`,
+      active,
+      onClick: () =>
+        select(active ? null : service ? { id: service.id } : { slot }),
+    };
+  });
+
+  const panel = () => {
+    if (emptySlot !== null) {
+      return (
+        <DetailPanel title={`Hexagon ${emptySlot}`} onClose={close}>
+          <ServiceForm
+            key={emptySlot}
+            submitLabel="Register"
+            onCancel={close}
+            onSubmit={async (values) => {
+              const error = await addService({ ...values, slot: emptySlot });
+              if (!error) router.refresh();
+              return error;
+            }}
+          />
+        </DetailPanel>
+      );
+    }
+
+    if (!selected) {
+      return (
+        <Typography variant="body1" className="text-neutral-400">
+          Select a hexagon to see a service or register one.
+        </Typography>
+      );
+    }
+
+    if (editing && selected.checkType && selected.check) {
+      return (
+        <DetailPanel title={`Edit ${selected.name}`} onClose={close}>
+          <ServiceForm
+            key={selected.id}
+            initial={{
+              name: selected.name,
+              checkType: selected.checkType,
+              target: selected.check.target,
+              usedBy: selected.usedBy,
+            }}
+            submitLabel="Save"
+            onCancel={() => setEditing(false)}
+            onSubmit={async (values) => {
+              const error = await updateService(selected.id, values);
+              if (!error) {
+                setEditing(false);
+                router.refresh();
+              }
+              return error;
+            }}
+          />
+        </DetailPanel>
+      );
+    }
+
+    return (
+      <ServiceDetailPanel
+        key={selected.id}
+        service={selected}
+        detail={details[selected.id]}
+        onClose={close}
+      >
+        <ServiceControls
+          service={selected}
+          services={services}
+          onEdit={() => setEditing(true)}
+          onMoved={() => {
+            select({ id: selected.id });
+            router.refresh();
+          }}
+          onRemoved={() => {
+            close();
+            router.refresh();
+          }}
+        />
+      </ServiceDetailPanel>
+    );
+  };
 
   return (
     <main className="flex flex-col gap-6 bg-neutral-800 p-8">
-      <Typography variant="h1" component="h1">
-        Services
-      </Typography>
-
-      {problem && (
-        <Typography variant="body1" className="text-error-400">
-          {problem}
-        </Typography>
-      )}
-
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="flex flex-1 flex-wrap items-start gap-12">
-          {GROUPS.map((group) => (
-            <section key={group.id} className="flex flex-col gap-3">
-              <Typography variant="h5" component="h2">
-                {group.label}
-              </Typography>
-              <TiledHexagons
-                maxHorizontal={3}
-                tiles={services
-                  .filter((service) => service.group === group.id)
-                  .map((service) => ({
-                    label: service.name,
-                    lowerLabel: formatResponseTime(service.responseTimeMs),
-                    status: service.status,
-                    active: service.id === selectedId,
-                    onClick: () =>
-                      setSelectedId((current) =>
-                        current === service.id ? null : service.id,
-                      ),
-                  }))}
-              />
-            </section>
-          ))}
+      {/* Wall first in the DOM: on top when narrow, on the right when wide. */}
+      <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
+        <div className="flex w-full justify-end lg:w-1/2 lg:shrink-0 xl:w-[37rem]">
+          <HexagonCluster tiles={tiles} />
         </div>
 
-        {selected && (
-          <div className="w-full shrink-0 lg:h-[36rem] lg:w-96">
-            <ServiceDetailPanel
-              key={selected.id}
-              service={selected}
-              detail={details[selected.id]}
-              onClose={() => setSelectedId(null)}
-            />
-          </div>
-        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <Typography variant="h1" component="h1">
+            Services
+          </Typography>
+
+          {problem && (
+            <Typography variant="body1" className="text-error-400">
+              {problem}
+            </Typography>
+          )}
+
+          <div className="h-[36rem] w-full max-w-xl self-center">{panel()}</div>
+        </div>
       </div>
     </main>
   );

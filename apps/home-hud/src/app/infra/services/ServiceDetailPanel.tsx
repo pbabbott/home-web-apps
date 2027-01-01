@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Badge, type BadgeColor, Typography } from '@abbottland/fui-components';
 import { DetailPanel, Field } from '../../components/DetailPanel';
 import { formatDuration, formatResponseTime } from './lib/display';
@@ -76,12 +77,15 @@ export function ServiceDetailPanel({
   service,
   detail,
   onClose,
+  children,
 }: {
   /** From the page's list, so status is shown before the detail loads. */
   service: ServiceSummary;
   /** undefined = loading, null = could not be loaded. */
   detail: ServiceDetail | null | undefined;
   onClose: () => void;
+  /** Move, edit and remove controls. */
+  children?: ReactNode;
 }) {
   return (
     <DetailPanel title={service.name} onClose={onClose}>
@@ -153,6 +157,8 @@ export function ServiceDetailPanel({
           ))}
         />
       )}
+
+      {children}
     </DetailPanel>
   );
 }

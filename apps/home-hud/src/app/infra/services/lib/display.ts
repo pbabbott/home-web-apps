@@ -1,27 +1,23 @@
-import type { ServiceGroup, ServiceList, ServiceSummary } from './homelab-api';
+import type { ServiceList, ServiceSummary } from './homelab-api';
 
-export const GROUPS: { id: ServiceGroup; label: string }[] = [
-  { id: 'data', label: 'Data' },
-  { id: 'apps', label: 'Apps' },
-  { id: 'network', label: 'Network' },
-];
-
-// Only what is needed to draw the hexagons when homelab-api itself is down.
-// The full catalog lives in homelab-api.
-const KNOWN_SERVICES: [string, string, ServiceGroup][] = [
-  ['postgres', 'Postgres', 'data'],
-  ['redis', 'Redis', 'data'],
-  ['nfs', 'NFS', 'data'],
-  ['plex', 'Plex', 'apps'],
-  ['harbor', 'Harbor', 'apps'],
-  ['pihole', 'Pi-hole', 'network'],
+// Only what is needed to draw the built-ins when homelab-api itself is down.
+// The full list lives in homelab-api.
+const BUILT_INS: [string, string, number][] = [
+  ['postgres', 'Postgres', 1],
+  ['redis', 'Redis', 2],
+  ['nfs', 'NFS', 4],
+  ['harbor', 'Harbor', 9],
+  ['plex', 'Plex', 11],
+  ['pihole', 'Pi-hole', 15],
 ];
 
 export function unreachableServices(): ServiceSummary[] {
-  return KNOWN_SERVICES.map(([id, name, group]) => ({
+  return BUILT_INS.map(([id, name, slot]) => ({
     id,
     name,
-    group,
+    slot,
+    builtIn: true,
+    checkType: null,
     status: 'unknown',
     statusReason: 'homelab-api is unreachable',
     responseTimeMs: null,
@@ -35,14 +31,15 @@ export async function loadServices(
   load: () => Promise<ServiceList>,
 ): Promise<{ services: ServiceSummary[]; problem: string | null }> {
   try {
-    const { services, prometheusReachable } = await load();
+    const { services, prometheusReachable, registryAvailable } = await load();
+    const problems = [
+      !prometheusReachable &&
+        'Prometheus is unreachable, so status is unknown.',
+      !registryAvailable &&
+        'The database is unreachable: added services may be missing and cannot be changed.',
+    ].filter(Boolean);
 
-    return {
-      services,
-      problem: prometheusReachable
-        ? null
-        : 'Prometheus is unreachable, so status is unknown.',
-    };
+    return { services, problem: problems.join(' ') || null };
   } catch (err) {
     console.error('Failed to load services from homelab-api:', err);
 

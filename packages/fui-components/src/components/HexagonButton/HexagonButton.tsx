@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { KEYFRAMES_STYLES, type HexStatus } from './constants';
+import {
+  KEYFRAMES_STYLES,
+  type HexOrientation,
+  type HexStatus,
+} from './constants';
 import { useHexagonButtonStyles } from './useHexagonButtonStyles';
 import { HexagonButtonDefs } from './HexagonButtonDefs';
 import { HexagonButtonLayers } from './HexagonButtonLayers';
 import { HexagonButtonLabels } from './HexagonButtonLabels';
 
-export type { HexStatus };
+export type { HexOrientation, HexStatus };
 
 export interface HexagonButtonProps {
   label?: string;
@@ -16,6 +20,10 @@ export interface HexagonButtonProps {
   /** Drives idle fill/border/glow (e.g. a live health check). Hover/active chrome is unaffected, so "selected" stays visually distinct from "unhealthy". */
   status?: HexStatus;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** `flat` rotates the hexagon to have a flat top edge. */
+  orientation?: HexOrientation;
+  /** Accessible name, for when the visible label does not describe the action. */
+  ariaLabel?: string;
 }
 
 export function HexagonButton({
@@ -25,6 +33,8 @@ export function HexagonButton({
   animated = true,
   status,
   onClick,
+  orientation = 'pointy',
+  ariaLabel,
 }: HexagonButtonProps) {
   const [hovered, setHovered] = useState(false);
   const styles = useHexagonButtonStyles(active, hovered, animated, status);
@@ -43,11 +53,13 @@ export function HexagonButton({
           border: 'none',
           padding: 0,
           WebkitTapHighlightColor: 'transparent',
+          pointerEvents: orientation === 'flat' ? 'none' : undefined,
         }}
         onClick={onClick}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
         aria-pressed={active}
+        aria-label={ariaLabel}
       >
         <svg
           width="100"
@@ -59,8 +71,8 @@ export function HexagonButton({
             filter: styles.svgFilter,
           }}
         >
-          <HexagonButtonDefs />
-          <HexagonButtonLayers {...styles} />
+          <HexagonButtonDefs orientation={orientation} />
+          <HexagonButtonLayers {...styles} orientation={orientation} />
           <HexagonButtonLabels
             label={label}
             lowerLabel={lowerLabel}

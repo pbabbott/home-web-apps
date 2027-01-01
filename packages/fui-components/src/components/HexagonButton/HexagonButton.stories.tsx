@@ -108,3 +108,7 @@ export const StatusErrorSelected: Story = {
     active: true,
   },
 };
+
+export const FlatOrientation: Story = {
+  args: { label: 'Flat', orientation: 'flat', status: 'healthy' },
+};

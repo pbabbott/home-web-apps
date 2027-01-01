@@ -1,4 +1,5 @@
 import supertest from 'supertest';
+import * as homelabDb from '@abbottland/homelab-db';
 import { createServer } from '../../src/server';
 import { initConfig } from '../../src/config';
 import { setDbReady } from '../../src/db';
@@ -8,6 +9,7 @@ import {
   deriveStatus,
   findLastOutage,
 } from '../../src/services/service-status';
+import { clearWallCache } from '../../src/services/wall-registry';
 
 type Values = Record<string, number>;
 
@@ -75,8 +77,28 @@ beforeAll(async () => {
   await initConfig();
 });
 
+type Row = homelabDb.WallService;
+
+const row = (values: Partial<Row>): Row => ({
+  id: 'b7c1',
+  slot: 3,
+  builtinId: null,
+  name: 'Grafana',
+  checkType: 'http',
+  target: 'http://grafana.example/api/health',
+  usedBy: [],
+  createdAt: new Date(0),
+  ...values,
+});
+
+/** Stands in for the wall_services table. */
+const mockRows = (rows: Row[] = []) =>
+  jest.spyOn(homelabDb, 'listWallServices').mockResolvedValue(rows);
+
 beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
+  clearWallCache();
+  mockRows();
 });
 
 afterEach(() => {
@@ -208,5 +230,132 @@ describe('without a database', () => {
     expect(wait.mock.calls.map(([ms]) => ms)).toEqual([
       1000, 2000, 4000, 8000, 16000, 30000, 30000,
     ]);
+  });
+});
+
+const api = () => supertest(createServer());
+
+const grafana = {
+  slot: 3,
+  name: 'Grafana',
+  checkType: 'http',
+  target: 'http://grafana.example/api/health',
+};
+
+describe('the wall', () => {
+  beforeEach(() => {
+    mockBackends({});
+  });
+
+  it('places built-ins by default, or where they were moved to', async () => {
+    mockRows([row({ builtinId: 'postgres', name: null, slot: 20 }), row({})]);
+
+    const { body } = await api().get('/services').expect(200);
+
+    const slots = Object.fromEntries(
+      body.services.map((s: { id: string; slot: number }) => [s.id, s.slot]),
+    );
+    expect(slots).toMatchObject({ postgres: 20, redis: 2, b7c1: 3 });
+    expect(body.services).toHaveLength(7);
+  });
+
+  it('registers a service on a free hexagon', async () => {
+    const create = jest
+      .spyOn(homelabDb, 'createWallService')
+      .mockResolvedValue(row({}));
+
+    const res = await api().post('/services').send(grafana).expect(201);
+
+    expect(res.body.id).toBe('b7c1');
+    expect(create).toHaveBeenCalledWith(undefined, { ...grafana, usedBy: [] });
+  });
+
+  it.each([
+    ['a URL for a TCP check', { ...grafana, checkType: 'tcp' }],
+    ['a non-http URL', { ...grafana, target: 'file:///etc/passwd' }],
+    ['a hexagon off the wall', { ...grafana, slot: 21 }],
+    ['a name the font cannot draw', { ...grafana, name: 'Caf\u00e9' }],
+  ])('refuses %s', async (_case, body) => {
+    await api().post('/services').send(body).expect(400);
+  });
+
+  it('refuses a hexagon already used by a built-in or an added service', async () => {
+    mockRows([row({})]);
+
+    await api()
+      .post('/services')
+      .send({ ...grafana, slot: 1 })
+      .expect(409);
+    await api().post('/services').send(grafana).expect(409);
+    await api().patch('/services/redis').send({ slot: 3 }).expect(409);
+  });
+
+  it('moves a built-in but will not edit or remove it', async () => {
+    const move = jest
+      .spyOn(homelabDb, 'setBuiltinSlot')
+      .mockResolvedValue(undefined);
+
+    await api().patch('/services/redis').send({ slot: 5 }).expect(204);
+    await api().patch('/services/redis').send({ name: 'x' }).expect(400);
+    await api().delete('/services/redis').expect(400);
+
+    expect(move).toHaveBeenCalledWith(undefined, 'redis', 5);
+    expect(move).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits and removes an added service', async () => {
+    mockRows([row({})]);
+    const update = jest
+      .spyOn(homelabDb, 'updateWallService')
+      .mockResolvedValue(row({}));
+    const remove = jest
+      .spyOn(homelabDb, 'deleteWallService')
+      .mockResolvedValue(undefined);
+
+    await api().patch('/services/b7c1').send({ name: 'G2' }).expect(204);
+    await api().patch('/services/b7c1').send({ checkType: 'tcp' }).expect(400);
+    await api().delete('/services/b7c1').expect(204);
+    await api().delete('/services/nope').expect(404);
+
+    expect(update).toHaveBeenCalledWith(undefined, 'b7c1', { name: 'G2' });
+    expect(remove).toHaveBeenCalledWith(undefined, 'b7c1');
+  });
+
+  it('lists only added services as probe targets', async () => {
+    mockRows([
+      row({}),
+      row({ id: 'm', builtinId: 'postgres', name: null, slot: 20 }),
+    ]);
+
+    const { body } = await api().get('/services/targets').expect(200);
+
+    expect(body).toEqual([
+      {
+        targets: [grafana.target],
+        labels: { service: 'b7c1', __param_module: 'http_200' },
+      },
+    ]);
+  });
+
+  it('keeps the last read services when the database goes away', async () => {
+    mockRows([row({})]);
+    await api().get('/services').expect(200);
+    mockRows().mockRejectedValue(new Error('ECONNREFUSED'));
+
+    const { body } = await api().get('/services').expect(200);
+
+    expect(body.registryAvailable).toBe(false);
+    expect(body.services).toHaveLength(7);
+    await api().get('/services/targets').expect(200);
+    await api().post('/services').send(grafana).expect(503);
+    await api().delete('/services/b7c1').expect(503);
+  });
+
+  it('answers 503 for targets, not an empty list, with nothing cached', async () => {
+    setDbReady(false);
+
+    await api().get('/services/targets').expect(503);
+    const { body } = await api().get('/services').expect(200);
+    expect(body.services).toHaveLength(6);
   });
 });

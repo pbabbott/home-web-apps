@@ -343,3 +343,19 @@ export {
   hasAppliedLatestMigration,
   MIGRATIONS_FOLDER,
 } from './migrations';
+
+export {
+  wallServices,
+  serviceCheckTypeEnum,
+  WALL_SLOT_COUNT,
+} from './schema/wall';
+export type { WallService, ServiceCheckType } from './schema/wall';
+export {
+  listWallServices,
+  createWallService,
+  updateWallService,
+  setBuiltinSlot,
+  deleteWallService,
+  SlotTakenError,
+} from './queries/wall';
+export type { CustomServiceInput } from './queries/wall';

@@ -9,6 +9,7 @@ export default defineConfig({
     './src/schema/hosts.ts',
     './src/schema/discovery/index.ts',
     './src/schema/backup.ts',
+    './src/schema/wall.ts',
   ],
   out: './drizzle/migrations',
   dbCredentials: {
